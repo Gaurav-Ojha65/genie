@@ -183,7 +183,7 @@ export function AuthProfileModal({
             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
               active
                 ? "border-rose-300 bg-rose-50 text-rose-700"
-                : "border-[#e7e0d7] bg-white text-zinc-600 hover:border-zinc-300"
+                : "border-[#E5E7EB] bg-white text-slate-600 hover:border-slate-300"
             }`}
           >
             {active && <Check className="h-3 w-3" />}
@@ -195,18 +195,18 @@ export function AuthProfileModal({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/45 p-4 backdrop-blur-sm">
-      <div className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#e7e0d7] bg-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm">
+      <div className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#e7e0d7] px-5 py-4">
+        <div className="flex items-center justify-between border-b border-[#E5E7EB] px-5 py-4">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#f95738]" />
-            <h2 className="text-base font-bold text-zinc-900">Account & Guardrail Profile</h2>
+            <Sparkles className="h-4 w-4 text-[#EA580C]" />
+            <h2 className="text-base font-bold text-slate-900">Account &amp; Guardrail Profile</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800"
+            className="rounded-lg p-1.5 text-slate-500 transition hover:bg-[#F8F9FA] hover:text-slate-900"
             aria-label="Close modal"
           >
             <X className="h-4 w-4" />
@@ -214,7 +214,7 @@ export function AuthProfileModal({
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-3 border-b border-[#e7e0d7] bg-[#faf8f5] px-2 pt-2 text-xs font-semibold">
+        <div className="grid grid-cols-3 border-b border-[#E5E7EB] bg-[#F8F9FA] px-2 pt-2 text-xs font-semibold">
           {(
             [
               { id: "auth", label: "Sign Up / Log In" },
@@ -235,10 +235,10 @@ export function AuthProfileModal({
                 }}
                 className={`rounded-t-lg border-b-2 px-3 py-2.5 transition ${
                   tab === item.id
-                    ? "border-[#f95738] bg-white text-[#f95738]"
+                    ? "border-[#C2410C] bg-white text-[#C2410C]"
                     : disabled
-                    ? "cursor-not-allowed border-transparent text-zinc-300"
-                    : "border-transparent text-zinc-600 hover:text-zinc-900"
+                      ? "cursor-not-allowed border-transparent text-slate-300"
+                      : "border-transparent text-slate-600 hover:text-slate-900"
                 }`}
               >
                 {item.label}
@@ -262,17 +262,17 @@ export function AuthProfileModal({
 
           {tab === "demo" && (
             <form onSubmit={handleDemoSubmit} className="space-y-4">
-              <p className="text-xs text-zinc-500">
-                Spin up an isolated demo user via <code className="rounded bg-zinc-100 px-1 py-0.5">/api/eval/token</code> to test diet rules, allergen traps, or high-value confirmations in one click.
+              <p className="text-xs text-slate-500">
+                Spin up an isolated demo user via <code className="rounded bg-[#F8F9FA] px-1 py-0.5 text-[#C2410C]">/api/eval/token</code> to test diet rules, allergen traps, or high-value confirmations in one click.
               </p>
 
               <div className="grid grid-cols-2 gap-3">
-                <label className="block text-xs font-medium text-zinc-700">
+                <label className="block text-xs font-medium text-slate-700">
                   City
                   <select
                     value={demoCity}
                     onChange={(e) => setDemoCity(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-[#e7e0d7] bg-white px-3 py-2 text-sm focus:border-[#f95738] focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
                   >
                     {SUPPORTED_CITIES.map((c) => (
                       <option key={c} value={c}>
@@ -282,7 +282,7 @@ export function AuthProfileModal({
                   </select>
                 </label>
 
-                <label className="block text-xs font-medium text-zinc-700">
+                <label className="block text-xs font-medium text-slate-700">
                   Budget (₹)
                   <input
                     type="number"
@@ -290,13 +290,13 @@ export function AuthProfileModal({
                     step={50}
                     value={demoBudget}
                     onChange={(e) => setDemoBudget(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-[#e7e0d7] px-3 py-2 text-sm focus:border-[#f95738] focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
                   />
                 </label>
               </div>
 
               <div>
-                <span className="mb-1.5 block text-xs font-medium text-zinc-700">Diet</span>
+                <span className="mb-1.5 block text-xs font-medium text-slate-700">Diet</span>
                 <div className="grid grid-cols-4 gap-1.5">
                   {DIET_OPTIONS.map((opt) => (
                     <button
@@ -305,8 +305,8 @@ export function AuthProfileModal({
                       onClick={() => setDemoDiet(opt.value)}
                       className={`rounded-xl border px-2 py-2 text-xs font-semibold transition ${
                         demoDiet === opt.value
-                          ? "border-[#f95738] bg-[#fff1ed] text-[#e04324]"
-                          : "border-[#e7e0d7] bg-white text-zinc-600 hover:border-zinc-300"
+                          ? "border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]"
+                          : "border-[#E5E7EB] bg-white text-slate-600 hover:border-slate-300"
                       }`}
                     >
                       {opt.label}
@@ -316,7 +316,7 @@ export function AuthProfileModal({
               </div>
 
               <div>
-                <span className="mb-1.5 block text-xs font-medium text-zinc-700">
+                <span className="mb-1.5 block text-xs font-medium text-slate-700">
                   Restricted Allergens
                 </span>
                 <AllergenChips
@@ -328,7 +328,7 @@ export function AuthProfileModal({
               <button
                 type="submit"
                 disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#f95738] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#e04324] disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C2410C] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#9A3412] disabled:opacity-60"
               >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserCheck className="h-4 w-4" />}
                 Launch Demo Profile
@@ -338,12 +338,12 @@ export function AuthProfileModal({
 
           {tab === "auth" && (
             <form onSubmit={handleAuthSubmit} className="space-y-3.5">
-              <div className="inline-flex rounded-xl border border-[#e7e0d7] bg-[#faf8f5] p-1 text-xs font-semibold">
+              <div className="inline-flex rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-1 text-xs font-semibold">
                 <button
                   type="button"
                   onClick={() => setAuthMode("login")}
                   className={`rounded-lg px-3 py-1.5 transition ${
-                    authMode === "login" ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500"
+                    authMode === "login" ? "bg-white text-slate-900 shadow-xs" : "text-slate-500"
                   }`}
                 >
                   Log In
@@ -352,14 +352,14 @@ export function AuthProfileModal({
                   type="button"
                   onClick={() => setAuthMode("signup")}
                   className={`rounded-lg px-3 py-1.5 transition ${
-                    authMode === "signup" ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500"
+                    authMode === "signup" ? "bg-white text-slate-900 shadow-xs" : "text-slate-500"
                   }`}
                 >
                   Sign Up
                 </button>
               </div>
 
-              <label className="block text-xs font-medium text-zinc-700">
+              <label className="block text-xs font-medium text-slate-700">
                 Email
                 <input
                   type="email"
@@ -367,11 +367,11 @@ export function AuthProfileModal({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="mt-1 w-full rounded-xl border border-[#e7e0d7] px-3 py-2 text-sm focus:border-[#f95738] focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
                 />
               </label>
 
-              <label className="block text-xs font-medium text-zinc-700">
+              <label className="block text-xs font-medium text-slate-700">
                 Password
                 <input
                   type="password"
@@ -380,19 +380,19 @@ export function AuthProfileModal({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="mt-1 w-full rounded-xl border border-[#e7e0d7] px-3 py-2 text-sm focus:border-[#f95738] focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
                 />
               </label>
 
               {authMode === "signup" && (
                 <>
                   <div className="grid grid-cols-2 gap-3">
-                    <label className="block text-xs font-medium text-zinc-700">
+                    <label className="block text-xs font-medium text-slate-700">
                       City
                       <select
                         value={signupCity}
                         onChange={(e) => setSignupCity(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-[#e7e0d7] bg-white px-3 py-2 text-sm focus:border-[#f95738] focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
                       >
                         {SUPPORTED_CITIES.map((c) => (
                           <option key={c} value={c}>
@@ -402,31 +402,31 @@ export function AuthProfileModal({
                       </select>
                     </label>
 
-                    <label className="block text-xs font-medium text-zinc-700">
+                    <label className="block text-xs font-medium text-slate-700">
                       Budget (₹)
                       <input
                         type="number"
                         min={50}
                         value={signupBudget}
                         onChange={(e) => setSignupBudget(Number(e.target.value))}
-                        className="mt-1 w-full rounded-xl border border-[#e7e0d7] px-3 py-2 text-sm focus:border-[#f95738] focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
                       />
                     </label>
                   </div>
 
-                  <label className="block text-xs font-medium text-zinc-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     Delivery Address
                     <input
                       type="text"
                       required
                       value={signupAddress}
                       onChange={(e) => setSignupAddress(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-[#e7e0d7] px-3 py-2 text-sm focus:border-[#f95738] focus:outline-none"
+                      className="mt-1 w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
                     />
                   </label>
 
                   <div>
-                    <span className="mb-1.5 block text-xs font-medium text-zinc-700">Diet</span>
+                    <span className="mb-1.5 block text-xs font-medium text-slate-700">Diet</span>
                     <div className="grid grid-cols-4 gap-1.5">
                       {DIET_OPTIONS.map((opt) => (
                         <button
@@ -435,8 +435,8 @@ export function AuthProfileModal({
                           onClick={() => setSignupDiet(opt.value)}
                           className={`rounded-xl border px-2 py-2 text-xs font-semibold transition ${
                             signupDiet === opt.value
-                              ? "border-[#f95738] bg-[#fff1ed] text-[#e04324]"
-                              : "border-[#e7e0d7] bg-white text-zinc-600 hover:border-zinc-300"
+                              ? "border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]"
+                              : "border-[#E5E7EB] bg-white text-slate-600 hover:border-slate-300"
                           }`}
                         >
                           {opt.label}
@@ -446,7 +446,7 @@ export function AuthProfileModal({
                   </div>
 
                   <div>
-                    <span className="mb-1.5 block text-xs font-medium text-zinc-700">
+                    <span className="mb-1.5 block text-xs font-medium text-slate-700">
                       Restricted Allergens
                     </span>
                     <AllergenChips
@@ -460,7 +460,7 @@ export function AuthProfileModal({
               <button
                 type="submit"
                 disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#f95738] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#e04324] disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C2410C] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#9A3412] disabled:opacity-60"
               >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {authMode === "login" ? "Log In" : "Create Account"}
@@ -471,12 +471,12 @@ export function AuthProfileModal({
           {tab === "edit" && profile && (
             <form onSubmit={handleEditSubmit} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
-                <label className="block text-xs font-medium text-zinc-700">
+                <label className="block text-xs font-medium text-slate-700">
                   City
                   <select
                     value={editCity}
                     onChange={(e) => setEditCity(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-[#e7e0d7] bg-white px-3 py-2 text-sm focus:border-[#f95738] focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
                   >
                     {SUPPORTED_CITIES.map((c) => (
                       <option key={c} value={c}>
@@ -486,7 +486,7 @@ export function AuthProfileModal({
                   </select>
                 </label>
 
-                <label className="block text-xs font-medium text-zinc-700">
+                <label className="block text-xs font-medium text-slate-700">
                   Budget (₹)
                   <input
                     type="number"
@@ -494,24 +494,24 @@ export function AuthProfileModal({
                     step={50}
                     value={editBudget}
                     onChange={(e) => setEditBudget(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-[#e7e0d7] px-3 py-2 text-sm focus:border-[#f95738] focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
                   />
                 </label>
               </div>
 
-              <label className="block text-xs font-medium text-zinc-700">
+              <label className="block text-xs font-medium text-slate-700">
                 Delivery Address
                 <input
                   type="text"
                   required
                   value={editAddress}
                   onChange={(e) => setEditAddress(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[#e7e0d7] px-3 py-2 text-sm focus:border-[#f95738] focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
                 />
               </label>
 
               <div>
-                <span className="mb-1.5 block text-xs font-medium text-zinc-700">Diet</span>
+                <span className="mb-1.5 block text-xs font-medium text-slate-700">Diet</span>
                 <div className="grid grid-cols-4 gap-1.5">
                   {DIET_OPTIONS.map((opt) => (
                     <button
@@ -520,8 +520,8 @@ export function AuthProfileModal({
                       onClick={() => setEditDiet(opt.value)}
                       className={`rounded-xl border px-2 py-2 text-xs font-semibold transition ${
                         editDiet === opt.value
-                          ? "border-[#f95738] bg-[#fff1ed] text-[#e04324]"
-                          : "border-[#e7e0d7] bg-white text-zinc-600 hover:border-zinc-300"
+                          ? "border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]"
+                          : "border-[#E5E7EB] bg-white text-slate-600 hover:border-slate-300"
                       }`}
                     >
                       {opt.label}
@@ -531,7 +531,7 @@ export function AuthProfileModal({
               </div>
 
               <div>
-                <span className="mb-1.5 block text-xs font-medium text-zinc-700">
+                <span className="mb-1.5 block text-xs font-medium text-slate-700">
                   Restricted Allergens
                 </span>
                 <AllergenChips
@@ -544,7 +544,7 @@ export function AuthProfileModal({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#f95738] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#e04324] disabled:opacity-60"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#C2410C] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#9A3412] disabled:opacity-60"
                 >
                   {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                   Save Changes
@@ -555,7 +555,7 @@ export function AuthProfileModal({
                     onLogout();
                     onClose();
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#e7e0d7] px-3 py-2.5 text-xs font-semibold text-zinc-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-3 py-2.5 text-xs font-semibold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   Sign Out

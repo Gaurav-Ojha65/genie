@@ -10,6 +10,7 @@ import {
   Wrench,
 } from "lucide-react";
 import type { ToolCallTrace } from "@/lib/types";
+import { extractToolErrorCode } from "@/lib/toolCards";
 
 interface ToolCallPillProps {
   trace: ToolCallTrace;
@@ -18,22 +19,14 @@ interface ToolCallPillProps {
 export function ToolCallPill({ trace }: ToolCallPillProps) {
   const [expanded, setExpanded] = useState(false);
 
-  const errorCode = (() => {
-    if (!trace.result) return null;
-    if (typeof trace.result.error === "string") return trace.result.error;
-    if (trace.result.error && typeof trace.result.error === "object") {
-      const code = (trace.result.error as Record<string, unknown>).code;
-      return typeof code === "string" ? code : "BLOCKED";
-    }
-    return null;
-  })();
+  const errorCode = extractToolErrorCode(trace.result);
 
   const pillStyles =
     trace.status === "running"
       ? "border-amber-200 bg-amber-50 text-amber-800"
       : trace.status === "blocked"
-      ? "border-rose-200 bg-rose-50 text-rose-700"
-      : "border-emerald-200 bg-emerald-50 text-emerald-700";
+        ? "border-rose-200 bg-rose-50 text-rose-700"
+        : "border-emerald-200 bg-emerald-50 text-emerald-700";
 
   return (
     <div className="w-full max-w-full">
@@ -52,7 +45,7 @@ export function ToolCallPill({ trace }: ToolCallPillProps) {
         <Wrench className="h-2.5 w-2.5 shrink-0 opacity-70" />
         <span className="truncate font-mono">{trace.name}</span>
         {errorCode && (
-          <span className="rounded bg-rose-100 px-1.5 py-0.2 font-mono text-[10px] font-semibold text-rose-800">
+          <span className="rounded bg-rose-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-rose-800">
             {errorCode}
           </span>
         )}
@@ -64,20 +57,20 @@ export function ToolCallPill({ trace }: ToolCallPillProps) {
       </button>
 
       {expanded && (
-        <div className="mt-1.5 overflow-hidden rounded-xl border border-[#e7e0d7] bg-[#faf8f5] p-2.5 text-[11px]">
-          <div className="mb-1.5 font-semibold uppercase tracking-wide text-zinc-500">
+        <div className="mt-1.5 overflow-hidden rounded-xl border border-[#E5E7EB] bg-white p-2.5 text-[11px]">
+          <div className="mb-1.5 font-semibold uppercase tracking-wide text-slate-500">
             Arguments
           </div>
-          <pre className="max-h-36 overflow-auto rounded-lg bg-zinc-900 p-2 font-mono text-[10px] text-zinc-100">
+          <pre className="max-h-36 overflow-auto rounded-lg bg-slate-900 p-2 font-mono text-[10px] text-slate-100">
             {JSON.stringify(trace.arguments, null, 2)}
           </pre>
 
           {trace.result !== undefined && (
             <>
-              <div className="mb-1.5 mt-2.5 font-semibold uppercase tracking-wide text-zinc-500">
+              <div className="mb-1.5 mt-2.5 font-semibold uppercase tracking-wide text-slate-500">
                 Result
               </div>
-              <pre className="max-h-48 overflow-auto rounded-lg bg-zinc-900 p-2 font-mono text-[10px] text-zinc-100">
+              <pre className="max-h-48 overflow-auto rounded-lg bg-slate-900 p-2 font-mono text-[10px] text-slate-100">
                 {JSON.stringify(trace.result, null, 2)}
               </pre>
             </>

@@ -2,14 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthProfileModal } from "@/components/AuthProfileModal";
-import { CartOrdersSidebar } from "@/components/CartOrdersSidebar";
+import CartPanel from "@/components/CartPanel";
 import { ChatPanel } from "@/components/ChatPanel";
 import { ExploreRestaurantsView } from "@/components/ExploreRestaurantsView";
-import { GuardrailsView } from "@/components/GuardrailsView";
-import { LeftNavRail } from "@/components/LeftNavRail";
+import InspectorDrawer from "@/components/InspectorDrawer";
 import { OrderHistoryView } from "@/components/OrderHistoryView";
 import { TopBar } from "@/components/TopBar";
 import {
+  ApiError,
+  addCartItem,
   cancelOrder,
   clearCart,
   fetchCart,
@@ -22,6 +23,7 @@ import {
 import type {
   Cart,
   ChatMessage,
+  InspectorTab,
   NavTab,
   OrderRecord,
   ToolCallTrace,
@@ -43,12 +45,13 @@ export default function HomePage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [cart, setCart] = useState<Cart | null>(null);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
-  const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
   const [ttsEnabled, setTtsEnabled] = useState(false);
   const [activeTab, setActiveTab] = useState<NavTab>("chat");
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("trace");
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState<"auth" | "demo" | "edit">("demo");
 
@@ -63,6 +66,11 @@ export default function HomePage() {
   const activeOrderCount = orders.filter(
     (o) => o.status !== "DELIVERED" && o.status !== "CANCELLED"
   ).length;
+
+  const toolCallCount = messages.reduce(
+    (sum, m) => sum + (m.toolCalls?.length || 0),
+    0
+  );
 
   const stopAllOrderStreams = useCallback(() => {
     Object.values(orderStreamsRef.current).forEach((ctrl) => ctrl.abort());
@@ -123,10 +131,7 @@ export default function HomePage() {
         (o) => o.status !== "DELIVERED" && o.status !== "CANCELLED"
       );
       if (liveOrder) {
-        setActiveOrderId(liveOrder.order_id);
         startOrderStream(authToken, liveOrder.order_id);
-      } else if (userOrders.orders.length > 0) {
-        setActiveOrderId(userOrders.orders[0].order_id);
       }
     },
     [startOrderStream]
@@ -161,7 +166,6 @@ export default function HomePage() {
         stopAllOrderStreams();
         setMessages([]);
         setSessionId(null);
-        setActiveOrderId(null);
         setActiveTab("chat");
       }
 
@@ -179,7 +183,6 @@ export default function HomePage() {
             (o) => o.status !== "DELIVERED" && o.status !== "CANCELLED"
           );
           if (liveOrder) {
-            setActiveOrderId(liveOrder.order_id);
             startOrderStream(newToken, liveOrder.order_id);
           }
         })
@@ -201,7 +204,6 @@ export default function HomePage() {
     setProfile(null);
     setCart(null);
     setOrders([]);
-    setActiveOrderId(null);
     setMessages([]);
     setSessionId(null);
     setActiveTab("chat");
@@ -274,17 +276,27 @@ export default function HomePage() {
                 })
               );
 
-              if (name === "place_order" && result.ok === true && typeof result.order_id === "string") {
-                const newOrder = result as unknown as OrderRecord;
-                placedOrderId = newOrder.order_id;
-                upsertOrder(newOrder);
-                setActiveOrderId(newOrder.order_id);
+              if (
+                (name === "place_order" || name === "track_order") &&
+                result.ok === true &&
+                typeof result.order_id === "string"
+              ) {
+                const record = {
+                  ...(result as unknown as OrderRecord),
+                  id: String((result as Record<string, unknown>).id || result.order_id),
+                };
+                if (name === "place_order") {
+                  placedOrderId = record.order_id;
+                }
+                upsertOrder(record);
                 setMessages((prev) =>
                   prev.map((m) =>
-                    m.id === assistantId ? { ...m, orderId: newOrder.order_id } : m
+                    m.id === assistantId ? { ...m, orderId: record.order_id } : m
                   )
                 );
-                startOrderStream(token, newOrder.order_id);
+                if (record.status !== "DELIVERED" && record.status !== "CANCELLED") {
+                  startOrderStream(token, record.order_id);
+                }
               }
             },
             onToken: (piece) => {
@@ -316,16 +328,54 @@ export default function HomePage() {
                 speakText(accumulatedReply);
               }
             },
+            onError: ({ code, message }) => {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId
+                    ? {
+                        ...m,
+                        isStreaming: false,
+                        errorCode: code,
+                        error:
+                          code === "LLM_RATE_LIMITED"
+                            ? message || "Genie is temporarily rate-limited."
+                            : message,
+                      }
+                    : m
+                )
+              );
+            },
           },
           controller.signal
         );
       } catch (err) {
-        const errorMsg =
-          err instanceof Error ? err.message : "Failed to connect to Genie.";
+        if ((err as Error)?.name === "AbortError") {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === assistantId ? { ...m, isStreaming: false } : m))
+          );
+          return;
+        }
+        const isApiErr = err instanceof ApiError;
+        const isRateLimit =
+          isApiErr && (err.status === 429 || err.code === "LLM_RATE_LIMITED");
+        const errorMsg = isRateLimit
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : "Failed to connect to Genie.";
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
-              ? { ...m, isStreaming: false, error: errorMsg }
+              ? {
+                  ...m,
+                  isStreaming: false,
+                  errorCode: isRateLimit
+                    ? "LLM_RATE_LIMITED"
+                    : isApiErr
+                      ? err.code
+                      : undefined,
+                  error: errorMsg,
+                }
               : m
           )
         );
@@ -357,6 +407,50 @@ export default function HomePage() {
     [profile, token, openModal, handleSendMessage]
   );
 
+  const handleAddDishToCart = useCallback(
+    async (
+      dishId: string,
+      replaceCart = false
+    ): Promise<{ ok: boolean; code?: string; message?: string }> => {
+      if (!token) {
+        openModal();
+        return { ok: false, message: "Sign in to add dishes to cart." };
+      }
+      try {
+        const updated = await addCartItem(token, {
+          dish_id: dishId,
+          quantity: 1,
+          replace_cart: replaceCart,
+          mode: "add",
+        });
+        setCart(updated);
+        return { ok: true };
+      } catch (err) {
+        if (err instanceof ApiError) {
+          return { ok: false, code: err.code, message: err.message };
+        }
+        return {
+          ok: false,
+          message: err instanceof Error ? err.message : "Failed to add dish to cart.",
+        };
+      }
+    },
+    [token, openModal]
+  );
+
+  const handleUpdateCartQuantity = useCallback(
+    async (dishId: string, quantity: number) => {
+      if (!token) return;
+      const updated = await addCartItem(token, {
+        dish_id: dishId,
+        quantity: Math.max(0, quantity),
+        mode: "set",
+      });
+      setCart(updated);
+    },
+    [token]
+  );
+
   const handleRemoveCartItem = useCallback(
     async (dishId: string) => {
       if (!token) return;
@@ -386,18 +480,6 @@ export default function HomePage() {
     [token, upsertOrder]
   );
 
-  const handleSelectOrder = useCallback(
-    (orderId: string) => {
-      setActiveOrderId(orderId);
-      if (!token) return;
-      const selected = ordersById[orderId];
-      if (selected && selected.status !== "DELIVERED" && selected.status !== "CANCELLED") {
-        startOrderStream(token, orderId);
-      }
-    },
-    [token, ordersById, startOrderStream]
-  );
-
   const handleToggleTts = useCallback(() => {
     setTtsEnabled((prev) => {
       if (prev) stopSpeaking();
@@ -405,33 +487,38 @@ export default function HomePage() {
     });
   }, []);
 
+  const handleOpenInspector = useCallback((tab: InspectorTab = "trace") => {
+    setInspectorTab(tab);
+    setInspectorOpen(true);
+  }, []);
+
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#faf8f5]">
+    <div className="flex h-screen flex-col overflow-hidden bg-white text-slate-900">
       <TopBar
         profile={profile}
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        activeOrderCount={activeOrderCount}
+        toolCallCount={toolCallCount}
+        onOpenInspector={() => handleOpenInspector("trace")}
         ttsEnabled={ttsEnabled}
         onToggleTts={handleToggleTts}
         onOpenAuthModal={openModal}
       />
 
       <main className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col lg:flex-row">
-        <LeftNavRail
-          activeTab={activeTab}
-          onSelectTab={setActiveTab}
-          profile={profile}
-          onOpenAuthModal={openModal}
-          activeOrderCount={activeOrderCount}
-        />
-
         {activeTab === "chat" && (
           <ChatPanel
             profile={profile}
+            cart={cart}
             messages={messages}
             orders={orders}
             ordersById={ordersById}
             isStreaming={isStreaming}
             onSendMessage={(msg) => void handleSendMessage(msg)}
+            onAddDish={handleAddDishToCart}
             onCancelOrder={handleCancelOrder}
+            onOpenInspector={() => handleOpenInspector("trace")}
             onOpenAuthModal={openModal}
           />
         )}
@@ -456,27 +543,28 @@ export default function HomePage() {
           />
         )}
 
-        {activeTab === "guardrails" && (
-          <GuardrailsView
-            profile={profile}
-            onRunTestPrompt={sendPromptInChat}
-            onOpenAuthModal={openModal}
-          />
-        )}
-
-        <CartOrdersSidebar
+        <CartPanel
           profile={profile}
           cart={cart}
-          orders={orders}
-          activeOrderId={activeOrderId}
           isStreaming={isStreaming}
-          onSelectOrder={handleSelectOrder}
+          onUpdateQuantity={handleUpdateCartQuantity}
           onRemoveItem={handleRemoveCartItem}
           onClearCart={handleClearCart}
-          onCancelOrder={handleCancelOrder}
-          onConfirmOrder={() => sendPromptInChat("confirm order")}
+          onReviewOrder={() => sendPromptInChat("Please preview my current cart order")}
+          onOpenAuthModal={openModal}
         />
       </main>
+
+      <InspectorDrawer
+        isOpen={inspectorOpen}
+        activeTab={inspectorTab}
+        onSelectTab={setInspectorTab}
+        onClose={() => setInspectorOpen(false)}
+        profile={profile}
+        messages={messages}
+        onRunTestPrompt={sendPromptInChat}
+        onOpenAuthModal={openModal}
+      />
 
       <AuthProfileModal
         isOpen={authModalOpen}

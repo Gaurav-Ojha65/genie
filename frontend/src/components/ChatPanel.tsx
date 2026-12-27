@@ -3,8 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import {
+  AlertTriangle,
   Bot,
   CakeSlice,
+  CheckCircle2,
+  ChevronRight,
   Clock,
   Dumbbell,
   Leaf,
@@ -13,6 +16,7 @@ import {
   Mic,
   MicOff,
   Send,
+  ShieldAlert,
   Sparkles,
   Timer,
   User,
@@ -20,7 +24,13 @@ import {
   Wallet,
   Zap,
 } from "lucide-react";
-import type { ChatMessage, OrderRecord, UserProfile } from "@/lib/types";
+import type { Cart, ChatMessage, OrderRecord, UserProfile } from "@/lib/types";
+import {
+  buildConversationCardsMap,
+  doesCartMatchPreview,
+  extractToolErrorCode,
+  summarizeToolCall,
+} from "@/lib/toolCards";
 import {
   formatINR,
   formatOrderItemsSummary,
@@ -29,7 +39,8 @@ import {
   getISTHour,
   getMealPeriod,
 } from "@/lib/utils";
-import { ToolCallPill } from "./ToolCallPill";
+import InlineDishCards from "./InlineDishCards";
+import InlineOrderPreviewCard from "./InlineOrderPreviewCard";
 import { OrderTrackingCard } from "./OrderTrackingCard";
 
 interface SpeechRecognitionInstance {
@@ -56,8 +67,6 @@ interface CuratedCard {
   prompt: string;
   subtitle: string;
   icon: typeof Wallet;
-  iconBg: string;
-  tagClass: string;
 }
 
 const CURATED_PROMPT_CARDS: CuratedCard[] = [
@@ -66,70 +75,67 @@ const CURATED_PROMPT_CARDS: CuratedCard[] = [
     prompt: "Order something spicy under ₹300 in 30 mins",
     subtitle: "Budget-friendly spicy meals",
     icon: Wallet,
-    iconBg: "bg-amber-50 text-amber-600",
-    tagClass: "bg-amber-50 text-amber-700",
   },
   {
     tag: "HINGLISH",
     prompt: "Kuch teekha aur veg bhej do 300 ke andar",
     subtitle: "Natural language query",
     icon: MessageCircle,
-    iconBg: "bg-orange-50 text-[#f95738]",
-    tagClass: "bg-orange-50 text-[#c2410c]",
   },
   {
     tag: "JAIN SAFE",
     prompt: "Get me a light Jain lunch",
     subtitle: "Code-enforced no-root firewall",
     icon: Leaf,
-    iconBg: "bg-emerald-50 text-emerald-600",
-    tagClass: "bg-emerald-50 text-emerald-700",
   },
   {
     tag: "FASTEST <25 MIN",
     prompt: "Quick bites under 25 mins",
     subtitle: "Nearest restaurants, fast ETA",
     icon: Timer,
-    iconBg: "bg-sky-50 text-sky-600",
-    tagClass: "bg-sky-50 text-sky-700",
   },
   {
     tag: "HIGH-PROTEIN",
     prompt: "Paneer / chicken high-protein options",
     subtitle: "Nutritious, high-protein picks",
     icon: Dumbbell,
-    iconBg: "bg-violet-50 text-violet-600",
-    tagClass: "bg-violet-50 text-violet-700",
   },
   {
     tag: "SWEET CRAVINGS",
     prompt: "Kuch meetha under ₹150",
     subtitle: "Sweet treats & desserts within cap",
     icon: CakeSlice,
-    iconBg: "bg-pink-50 text-pink-600",
-    tagClass: "bg-pink-50 text-pink-700",
   },
 ];
 
 interface ChatPanelProps {
   profile: UserProfile | null;
+  cart: Cart | null;
   messages: ChatMessage[];
   orders: OrderRecord[];
   ordersById: Record<string, OrderRecord>;
   isStreaming: boolean;
   onSendMessage: (message: string) => void;
+  onAddDish: (
+    dishId: string,
+    replaceCart?: boolean
+  ) => Promise<{ ok: boolean; code?: string; message?: string }>;
   onCancelOrder: (orderId: string) => Promise<void>;
+  onOpenInspector: () => void;
   onOpenAuthModal: () => void;
 }
 
 export function ChatPanel({
   profile,
+  cart,
   messages,
   orders,
   ordersById,
   isStreaming,
   onSendMessage,
+  onAddDish,
   onCancelOrder,
+  onOpenInspector,
   onOpenAuthModal,
 }: ChatPanelProps) {
   const [input, setInput] = useState("");
@@ -141,6 +147,12 @@ export function ChatPanel({
   const mealInfo = useMemo(() => getMealPeriod(getISTHour()), []);
   const latestOrder = orders.length > 0 ? orders[0] : null;
   const dietMeta = profile ? getDietBadgeMeta(profile.diet) : null;
+  const hasMobileCartBar = Boolean(profile && cart && cart.items.length > 0);
+
+  const { cardsByMessageId, latestPreviewKey } = useMemo(
+    () => buildConversationCardsMap(messages, cart),
+    [messages, cart]
+  );
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -210,55 +222,47 @@ export function ChatPanel({
   };
 
   return (
-    <section className="relative flex min-h-0 flex-1 flex-col bg-[#faf8f5]">
-      {/* Subtle warm radial glow behind the welcome greeting */}
-      {messages.length === 0 && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_65%_55%_at_50%_0%,rgba(249,87,56,0.09),transparent)]"
-        />
-      )}
-
+    <section className="relative flex min-h-0 flex-1 flex-col bg-white">
       {/* Scrollable conversation / welcome dashboard area */}
       <div className="relative flex-1 overflow-y-auto px-4 py-6 sm:px-8">
         <div className="mx-auto max-w-[780px] space-y-5">
           {messages.length === 0 ? (
-            <div className="flex flex-col items-center py-4 sm:py-8">
+            <div className="flex flex-col items-center py-3 sm:py-6">
               {/* IST Meal Pill */}
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#f5dac1] bg-[#fff3e8] px-3.5 py-1 text-xs font-semibold text-[#b45309] shadow-sm">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#EA580C]/25 bg-[#FFF7ED] px-3.5 py-1 text-xs font-semibold text-[#C2410C]">
                 <Clock className="h-3.5 w-3.5" />
                 {mealInfo.label} • IST
               </span>
 
               {/* Greeting */}
-              <h2 className="mt-4 text-center text-3xl font-extrabold tracking-tight text-zinc-900 sm:text-4xl">
+              <h2 className="mt-4 text-center text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
                 {mealInfo.greeting}, what are we eating?
               </h2>
-              <p className="mt-2.5 max-w-lg text-center text-sm leading-relaxed text-zinc-500">
-                I enforce your diet, allergen firewall, and order confirmation gates directly through MCP tools—no surprises.
+              <p className="mt-2.5 max-w-lg text-center text-sm leading-relaxed text-slate-500">
+                Your diet, allergen firewall, budget caps, and two-stage confirmation gates are enforced in backend MCP tools.
               </p>
 
               {/* REORDER YOUR USUAL / QUICK START SAFE ORDER Banner */}
-              <div className="mt-7 w-full rounded-2xl border border-[#fadac7] bg-[#fff5ee] p-4 shadow-sm sm:px-5 sm:py-4">
+              <div className="mt-7 w-full rounded-2xl border border-[#EA580C]/25 bg-[#FFF7ED] p-4 sm:px-5 sm:py-4">
                 {latestOrder ? (
                   <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                     <div className="min-w-0">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#b45309]">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#C2410C]">
                         Reorder Your Usual
                       </div>
                       <div className="mt-2 flex items-center gap-3.5">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#f5d5be] bg-gradient-to-br from-amber-100 to-orange-100 text-[#ea580c] shadow-inner">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#EA580C]/20 bg-white text-[#C2410C]">
                           <UtensilsCrossed className="h-5 w-5" />
                         </div>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-zinc-900">
+                          <p className="truncate text-sm font-bold text-slate-900">
                             {latestOrder.restaurant_name || latestOrder.restaurant_id} —{" "}
                             {formatOrderItemsSummary(latestOrder.items)}
                           </p>
-                          <p className="mt-0.5 text-xs font-medium text-zinc-600">
+                          <p className="mt-0.5 text-xs font-medium text-slate-700">
                             {formatINR(latestOrder.total_amount)} • {latestOrder.eta_minutes} min ETA
                           </p>
-                          <p className="mt-0.5 text-[11px] text-zinc-500">
+                          <p className="mt-0.5 text-[11px] text-slate-500">
                             Last ordered {formatRelativeTime(latestOrder.created_at)}
                             {dietMeta ? ` • ${dietMeta.label}` : ""}
                           </p>
@@ -275,7 +279,7 @@ export function ChatPanel({
                           }: ${formatOrderItemsSummary(latestOrder.items)}`
                         )
                       }
-                      className="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#f95738] to-[#ea580c] px-4 py-2.5 text-xs font-bold text-white shadow-sm shadow-orange-500/25 transition hover:brightness-105 sm:w-auto"
+                      className="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#C2410C] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#9A3412] sm:w-auto"
                     >
                       <Zap className="h-3.5 w-3.5 fill-current" />
                       Reorder in 1-Click
@@ -284,19 +288,19 @@ export function ChatPanel({
                 ) : (
                   <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                     <div className="min-w-0">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#b45309]">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#C2410C]">
                         Quick Start Safe Order
                       </div>
                       <div className="mt-2 flex items-center gap-3.5">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#f5d5be] bg-gradient-to-br from-amber-100 to-orange-100 text-[#ea580c] shadow-inner">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#EA580C]/20 bg-white text-[#C2410C]">
                           <Sparkles className="h-5 w-5" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-sm font-bold text-zinc-900">
+                          <p className="text-sm font-bold text-slate-900">
                             Let Genie pick a top-rated safe meal in {profile?.city || "your city"} under{" "}
                             {formatINR(profile?.budget ?? 500)}
                           </p>
-                          <p className="mt-0.5 text-xs text-zinc-500">
+                          <p className="mt-0.5 text-xs text-slate-600">
                             {profile
                               ? `Filtered for ${dietMeta?.label || profile.diet}${
                                   profile.allergens.length
@@ -318,7 +322,7 @@ export function ChatPanel({
                           }`
                         )
                       }
-                      className="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#f95738] to-[#ea580c] px-4 py-2.5 text-xs font-bold text-white shadow-sm shadow-orange-500/25 transition hover:brightness-105 sm:w-auto"
+                      className="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#C2410C] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#9A3412] sm:w-auto"
                     >
                       <Zap className="h-3.5 w-3.5 fill-current" />
                       Try 1-Click Safe Pick
@@ -328,7 +332,7 @@ export function ChatPanel({
               </div>
 
               {/* 2×3 Curated Prompt Cards Grid */}
-              <div className="mt-5 grid w-full grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-5 grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {CURATED_PROMPT_CARDS.map((card) => {
                   const Icon = card.icon;
                   return (
@@ -336,24 +340,20 @@ export function ChatPanel({
                       key={card.tag}
                       type="button"
                       onClick={() => dispatchPrompt(card.prompt)}
-                      className="group flex h-full flex-col items-start rounded-2xl border border-[#e7e0d7] bg-white p-4 text-left shadow-sm transition duration-150 hover:-translate-y-0.5 hover:border-orange-300 hover:shadow-md"
+                      className="group flex h-full flex-col items-start rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-4 text-left transition hover:border-[#EA580C]/45 hover:bg-white hover:shadow-xs"
                     >
                       <div className="flex items-center gap-2">
-                        <span
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${card.iconBg}`}
-                        >
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#EA580C]/20 bg-[#FFF7ED] text-[#C2410C]">
                           <Icon className="h-3.5 w-3.5" />
                         </span>
-                        <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${card.tagClass}`}
-                        >
+                        <span className="rounded-md bg-[#FFF7ED] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#C2410C]">
                           {card.tag}
                         </span>
                       </div>
-                      <p className="mt-3 text-[13.5px] font-bold leading-snug text-zinc-900 group-hover:text-zinc-950">
+                      <p className="mt-3 text-[13px] font-bold leading-snug text-slate-900">
                         &ldquo;{card.prompt}&rdquo;
                       </p>
-                      <p className="mt-1.5 text-xs text-zinc-500">{card.subtitle}</p>
+                      <p className="mt-1 text-xs text-slate-500">{card.subtitle}</p>
                     </button>
                   );
                 })}
@@ -362,7 +362,10 @@ export function ChatPanel({
           ) : (
             messages.map((msg) => {
               const isUser = msg.role === "user";
-              const linkedOrder = msg.orderId ? ordersById[msg.orderId] : undefined;
+              const bundle = !isUser ? cardsByMessageId[msg.id] : undefined;
+              const isRateLimited =
+                msg.errorCode === "LLM_RATE_LIMITED" ||
+                (msg.error || "").toLowerCase().includes("rate limit");
 
               return (
                 <div
@@ -370,37 +373,87 @@ export function ChatPanel({
                   className={`flex gap-3 ${isUser ? "justify-end" : "justify-start"}`}
                 >
                   {!isUser && (
-                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#f95738] to-[#ea580c] text-white shadow-sm">
+                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#C2410C] text-white">
                       <Bot className="h-4 w-4" />
                     </div>
                   )}
 
                   <div
-                    className={`flex max-w-[85%] flex-col gap-2 ${
-                      isUser ? "items-end" : "items-start"
+                    className={`flex min-w-0 flex-1 flex-col gap-2.5 ${
+                      isUser ? "max-w-[82%] flex-initial items-end" : "max-w-[92%] items-start"
                     }`}
                   >
-                    {/* Collapsible G1 Tool-Call Trace Pills */}
+                    {/* Readable Inline Tool-Call Trace (clickable to open Inspector Drawer) */}
                     {!isUser && msg.toolCalls && msg.toolCalls.length > 0 && (
-                      <div className="flex w-full flex-col gap-1.5">
-                        {msg.toolCalls.map((tc) => (
-                          <ToolCallPill key={tc.id} trace={tc} />
-                        ))}
+                      <div className="w-full max-w-xl rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-1.5">
+                        <div className="space-y-1">
+                          {msg.toolCalls.map((tc) => {
+                            const code = extractToolErrorCode(tc.result);
+                            const summary = summarizeToolCall(tc);
+                            return (
+                              <button
+                                key={tc.id}
+                                type="button"
+                                onClick={onOpenInspector}
+                                title="Open Tool Trace in Inspector"
+                                className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-left text-[11px] transition hover:bg-white"
+                              >
+                                <div className="flex min-w-0 items-center gap-1.5">
+                                  {tc.status === "running" ? (
+                                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-amber-600" />
+                                  ) : tc.status === "blocked" ? (
+                                    <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-rose-600" />
+                                  ) : (
+                                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                                  )}
+                                  <span className="shrink-0 font-mono font-semibold text-slate-800">
+                                    {tc.name}
+                                  </span>
+                                  {tc.status === "blocked" && code && (
+                                    <span className="shrink-0 rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-rose-700">
+                                      {code}
+                                    </span>
+                                  )}
+                                  <span className="truncate text-slate-600">
+                                    — {summary}
+                                  </span>
+                                </div>
+                                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     )}
 
                     {/* Message Bubble */}
                     {(msg.content || msg.isStreaming || msg.error) && (
                       <div
-                        className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm ${
+                        className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
                           isUser
-                            ? "rounded-tr-sm bg-[#18181b] text-white"
-                            : msg.error
-                            ? "rounded-tl-sm border border-rose-200 bg-rose-50 text-rose-700"
-                            : "rounded-tl-sm border border-[#e7e0d7] bg-white text-zinc-800"
+                            ? "rounded-tr-sm bg-slate-900 text-white"
+                            : isRateLimited
+                              ? "rounded-tl-sm border border-amber-200 bg-amber-50 text-amber-900"
+                              : msg.error
+                                ? "rounded-tl-sm border border-rose-200 bg-rose-50 text-rose-700"
+                                : "rounded-tl-sm border border-[#E5E7EB] bg-[#F8F9FA] text-slate-800"
                         }`}
                       >
-                        {msg.error ? (
+                        {isRateLimited ? (
+                          <div className="flex items-start gap-2 text-xs">
+                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                            <div>
+                              <p className="font-semibold">
+                                Rate limit reached — please try again in a moment
+                              </p>
+                              {msg.error && (
+                                <p className="mt-0.5 text-[11px] text-amber-800/80">
+                                  {msg.error}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        ) : msg.error ? (
                           <span>{msg.error}</span>
                         ) : isUser ? (
                           <div className="whitespace-pre-wrap">{msg.content}</div>
@@ -413,7 +466,7 @@ export function ChatPanel({
                                     <p className="leading-relaxed last:mb-0">{children}</p>
                                   ),
                                   strong: ({ children }) => (
-                                    <strong className="font-semibold text-zinc-900">
+                                    <strong className="font-semibold text-slate-900">
                                       {children}
                                     </strong>
                                   ),
@@ -425,7 +478,7 @@ export function ChatPanel({
                                   ),
                                   li: ({ children }) => <li className="leading-snug">{children}</li>,
                                   code: ({ children }) => (
-                                    <code className="rounded bg-[#f3efe9] px-1.5 py-0.5 font-mono text-[12px] text-[#e04324]">
+                                    <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[12px] text-[#C2410C] border border-[#E5E7EB]">
                                       {children}
                                     </code>
                                   ),
@@ -435,37 +488,81 @@ export function ChatPanel({
                               </ReactMarkdown>
                             )}
                             {msg.isStreaming && !msg.content && (
-                              <span className="inline-flex items-center gap-1.5 text-xs text-zinc-400">
-                                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#f95738]" />
+                              <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C2410C]" />
                                 Thinking…
                               </span>
                             )}
                             {msg.isStreaming && msg.content && (
-                              <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-[#f95738] align-middle" />
+                              <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-[#C2410C] align-middle" />
                             )}
                           </div>
                         )}
                       </div>
                     )}
 
-                    {/* G3 Live Order Tracking Card inside chat */}
-                    {!isUser && linkedOrder && (
-                      <div className="w-full max-w-md">
-                        <OrderTrackingCard order={linkedOrder} onCancel={onCancelOrder} />
+                    {/* Structured Inline Dish & Restaurant Cards */}
+                    {!isUser && bundle && (bundle.menus.length > 0 || bundle.restaurants.length > 0) && (
+                      <div className="w-full max-w-xl">
+                        <InlineDishCards
+                          menus={bundle.menus}
+                          restaurants={bundle.restaurants}
+                          cart={cart}
+                          onAddDish={onAddDish}
+                          onInspectMenu={(rest) =>
+                            dispatchPrompt(`Show me the menu from ${rest.name}`)
+                          }
+                        />
                       </div>
                     )}
 
+                    {/* Structured Inline Order Preview / Stage-2 High-Value Cards */}
+                    {!isUser && bundle && bundle.previews.length > 0 && (
+                      <div className="w-full max-w-md space-y-2.5">
+                        {bundle.previews.map((item) => {
+                          const isSuperseded =
+                            item.key !== latestPreviewKey || item.orderPlacedAfter;
+                          const cartMismatch =
+                            !isSuperseded && !doesCartMatchPreview(cart, item.preview);
+
+                          return (
+                            <InlineOrderPreviewCard
+                              key={item.key}
+                              preview={item.preview}
+                              isSuperseded={isSuperseded}
+                              cartMismatch={cartMismatch}
+                              isStreaming={isStreaming}
+                              onConfirm={(confirmPhrase) => dispatchPrompt(confirmPhrase)}
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Live Order Tracking Cards */}
+                    {!isUser &&
+                      bundle &&
+                      bundle.orderIds.map((oid) => {
+                        const orderObj = ordersById[oid];
+                        if (!orderObj) return null;
+                        return (
+                          <div key={oid} className="w-full max-w-md">
+                            <OrderTrackingCard order={orderObj} onCancel={onCancelOrder} />
+                          </div>
+                        );
+                      })}
+
                     {/* Usage metadata */}
                     {!isUser && msg.usage && (
-                      <span className="px-1 text-[10px] text-zinc-400">
-                        {(msg.usage.latency_ms / 1000).toFixed(2)}s •{" "}
+                      <span className="px-1 text-[10px] text-slate-400">
+                        {((msg.usage.net_latency_ms ?? msg.usage.latency_ms) / 1000).toFixed(2)}s •{" "}
                         {msg.usage.prompt_tokens + msg.usage.completion_tokens} tokens
                       </span>
                     )}
                   </div>
 
                   {isUser && (
-                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#e7e0d7] bg-white text-zinc-600 shadow-sm">
+                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] text-slate-600">
                       <User className="h-4 w-4" />
                     </div>
                   )}
@@ -478,10 +575,14 @@ export function ChatPanel({
       </div>
 
       {/* Bottom Composer */}
-      <div className="border-t border-[#efe9e0] bg-[#faf8f5]/95 px-4 py-3 pb-20 backdrop-blur-md sm:px-8 lg:pb-4">
+      <div
+        className={`border-t border-[#E5E7EB] bg-white px-4 py-3 sm:px-8 lg:pb-4 ${
+          hasMobileCartBar ? "pb-20" : "pb-4"
+        }`}
+      >
         <form
           onSubmit={handleSubmit}
-          className="mx-auto flex max-w-[780px] items-center gap-2 rounded-2xl border border-[#e7e0d7] bg-white p-1.5 shadow-sm transition focus-within:border-[#f95738] focus-within:ring-2 focus-within:ring-orange-100"
+          className="mx-auto flex max-w-[780px] items-center gap-2 rounded-2xl border border-[#E5E7EB] bg-[#F8F9FA] p-1.5 transition focus-within:border-[#EA580C] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#FFF7ED]"
         >
           <button
             type="button"
@@ -492,15 +593,15 @@ export function ChatPanel({
               !speechSupported
                 ? "Voice input is not supported in this browser (try Chrome or Edge)"
                 : listening
-                ? "Listening… click to stop"
-                : "Speak your order (Speech-to-Text)"
+                  ? "Listening… click to stop"
+                  : "Speak your order (Speech-to-Text)"
             }
             className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition ${
               !speechSupported
-                ? "cursor-not-allowed text-zinc-300"
+                ? "cursor-not-allowed text-slate-300"
                 : listening
-                ? "animate-pulse bg-rose-500 text-white shadow-sm"
-                : "text-zinc-500 hover:bg-orange-50 hover:text-[#f95738]"
+                  ? "animate-pulse bg-rose-600 text-white"
+                  : "text-slate-500 hover:bg-[#FFF7ED] hover:text-[#C2410C]"
             }`}
           >
             {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
@@ -513,16 +614,16 @@ export function ChatPanel({
             disabled={isStreaming}
             placeholder={
               profile
-                ? "Ask Genie… e.g. 'spicy veg under 300 in 30 mins' or 'yes'"
+                ? "Ask Genie… e.g. 'spicy veg under 300 in 30 mins' or 'confirm order'"
                 : "Sign in or launch a demo profile to start ordering…"
             }
-            className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none disabled:opacity-60"
+            className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60"
           />
 
           <button
             type="submit"
             disabled={isStreaming || (!input.trim() && Boolean(profile))}
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#f95738] to-[#ea580c] px-5 text-sm font-semibold text-white shadow-sm shadow-orange-500/20 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[#C2410C] px-4 text-sm font-semibold text-white transition hover:bg-[#9A3412] disabled:cursor-not-allowed disabled:opacity-50 sm:px-5"
           >
             {isStreaming ? (
               <Loader2 className="h-4 w-4 animate-spin" />

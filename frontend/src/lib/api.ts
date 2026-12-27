@@ -137,6 +137,30 @@ export async function fetchCart(token: string): Promise<Cart> {
   return apiRequest<Cart>("/api/cart", { method: "GET" }, token);
 }
 
+export async function addCartItem(
+  token: string,
+  payload: {
+    dish_id: string;
+    quantity?: number;
+    replace_cart?: boolean;
+    mode?: "add" | "set";
+  }
+): Promise<Cart> {
+  return apiRequest<Cart>(
+    "/api/cart/items",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        dish_id: payload.dish_id,
+        quantity: payload.quantity ?? 1,
+        replace_cart: payload.replace_cart ?? false,
+        mode: payload.mode ?? "add",
+      }),
+    },
+    token
+  );
+}
+
 export async function removeCartItem(token: string, dishId: string): Promise<Cart> {
   return apiRequest<Cart>(
     `/api/cart/items/${encodeURIComponent(dishId)}`,
@@ -248,6 +272,7 @@ export interface ChatStreamCallbacks {
   onToken: (content: string) => void;
   onCartUpdated: (cart: Cart) => void;
   onDone: (data: { session_id: string; usage: ChatUsage }) => void;
+  onError?: (err: { code?: string; message: string }) => void;
 }
 
 export async function streamChatTurn(
@@ -301,6 +326,12 @@ export async function streamChatTurn(
           callbacks.onDone({
             session_id: String(parsed.session_id || ""),
             usage: parsed.usage as ChatUsage,
+          });
+          break;
+        case "error":
+          callbacks.onError?.({
+            code: typeof parsed.code === "string" ? parsed.code : undefined,
+            message: String(parsed.message || "Genie encountered an error."),
           });
           break;
         default:
