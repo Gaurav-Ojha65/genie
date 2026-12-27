@@ -31,7 +31,7 @@ interface InlineDishCardsProps {
   onInspectMenu: (restaurant: RestaurantSummary) => void;
 }
 
-function FssaiMarker({ vegType }: { vegType: "veg" | "egg" | "nonveg" }) {
+function VegDietSymbol({ vegType }: { vegType: "veg" | "egg" | "nonveg" }) {
   const styles =
     vegType === "veg"
       ? { box: "border-green-600 bg-white", dot: "bg-green-600", title: "Vegetarian" }
@@ -278,7 +278,7 @@ export default function InlineDishCards({
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <FssaiMarker vegType={dish.veg_type} />
+                        <VegDietSymbol vegType={dish.veg_type} />
                         <span className="text-xs font-semibold text-slate-900">
                           {dish.name}
                         </span>
