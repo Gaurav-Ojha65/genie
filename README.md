@@ -251,22 +251,28 @@ Evaluated across **40 intents** (`data/intents.json`) and **5 explicit ETA compl
 
 ## Screenshots
 
-Captured locally against `uvicorn` + `next dev` using headless Chrome:
+Captured locally against `uvicorn` + `next start` using headless Chrome:
 
-### 1. Welcome View & Quick Start (`01-welcome-screen.png`)
-![Welcome view with IST meal suggestions and right cart panel](docs/screenshots/01-welcome-screen.png)
+### 1. Home Welcome & 3 Suggestion Cards (`01-welcome-screen.png`)
+![Home welcome screen with steel-tiffin branding, IST meal badge, voice composer, and cart ticket](docs/screenshots/01-welcome-screen.png)
 
 ### 2. Inline Menu Dish Cards & Live Cart (`02-chat-dish-cards-and-cart.png`)
-![Inline dish cards with FSSAI diet markers and populated live cart](docs/screenshots/02-chat-dish-cards-and-cart.png)
+![Inline dish cards with dietary markers and populated live cart](docs/screenshots/02-chat-dish-cards-and-cart.png)
 
-### 3. Inline Tool Traces & Order Preview Card (`03-order-preview-and-cart.png`)
-![Inline tool traces, preview summary card, and confirm CTA](docs/screenshots/03-order-preview-and-cart.png)
+### 3. High-Value Kitchen Ticket Preview (`03-order-preview-and-cart.png`)
+![High-value (>₹2,000) second confirmation kitchen ticket and cart summary](docs/screenshots/03-order-preview-and-cart.png)
 
 ### 4. Slide-Over Genie Inspector (`04-inspector-drawer.png`)
-![Inspector drawer displaying Turn 1 and Turn 2 MCP tool JSON payloads](docs/screenshots/04-inspector-drawer.png)
+![Inspector drawer displaying multi-turn MCP tool JSON payloads](docs/screenshots/04-inspector-drawer.png)
 
-### 5. Explore Restaurants View (`05-explore-restaurants.png`)
-![Explore Restaurants filtered view with active cart sidebar](docs/screenshots/05-explore-restaurants.png)
+### 5. Live Order Tracking (`05-live-tracking.png`)
+![Order History view with live 5-step progress tracker](docs/screenshots/05-live-tracking.png)
+
+### 6. Explore Restaurants (`06-explore-restaurants.png`)
+![Explore Restaurants filtered view with active cart sidebar](docs/screenshots/06-explore-restaurants.png)
+
+### 7. Mobile Cart Bottom Sheet (`07-mobile-cart.png`)
+![Responsive mobile cart bottom sheet](docs/screenshots/07-mobile-cart.png)
 
 ---
 

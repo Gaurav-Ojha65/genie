@@ -31,8 +31,8 @@ export function getDietBadgeMeta(diet: DietType): {
     case "eggetarian":
       return {
         label: "Egg",
-        className: "bg-amber-50 text-amber-700 border-amber-200",
-        dotColor: "bg-amber-500",
+        className: "bg-amber-50 text-amber-900 border-amber-200",
+        dotColor: "bg-amber-800",
       };
     case "nonveg":
     default:
@@ -50,15 +50,15 @@ export function getOrderStatusMeta(status: OrderStatus): {
 } {
   switch (status) {
     case "PLACED":
-      return { label: "Placed", className: "bg-sky-50 text-sky-700 border-sky-200" };
+      return { label: "Placed", className: "bg-indigo-50 text-[#1F2A7A] border-indigo-200" };
     case "ACCEPTED":
       return { label: "Accepted", className: "bg-indigo-50 text-indigo-700 border-indigo-200" };
     case "PREPARING":
-      return { label: "Preparing", className: "bg-amber-50 text-amber-700 border-amber-200" };
+      return { label: "Preparing", className: "bg-[#FFB000] text-[#171B36] border-[#FFB000]" };
     case "OUT_FOR_DELIVERY":
-      return { label: "Out for delivery", className: "bg-orange-50 text-orange-700 border-orange-200" };
+      return { label: "Out for delivery", className: "bg-[#FFF3D1] text-[#1F2A7A] border-[#FFB000]" };
     case "DELIVERED":
-      return { label: "Delivered", className: "bg-emerald-50 text-emerald-700 border-emerald-200" };
+      return { label: "Delivered", className: "bg-indigo-50 text-[#1F2A7A] border-indigo-200" };
     case "CANCELLED":
     default:
       return { label: "Cancelled", className: "bg-zinc-100 text-zinc-600 border-zinc-300" };

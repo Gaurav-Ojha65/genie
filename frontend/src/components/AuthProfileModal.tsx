@@ -183,7 +183,7 @@ export function AuthProfileModal({
             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
               active
                 ? "border-rose-300 bg-rose-50 text-rose-700"
-                : "border-[#E5E7EB] bg-white text-slate-600 hover:border-slate-300"
+                : "border-[#DEE0E9] bg-white text-slate-600 hover:border-slate-300"
             }`}
           >
             {active && <Check className="h-3 w-3" />}
@@ -196,17 +196,17 @@ export function AuthProfileModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm">
-      <div className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-2xl">
+      <div className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#DEE0E9] bg-white shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#E5E7EB] px-5 py-4">
+        <div className="flex items-center justify-between border-b border-[#DEE0E9] px-5 py-4">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#EA580C]" />
+            <Sparkles className="h-4 w-4 text-[#1F2A7A]" />
             <h2 className="text-base font-bold text-slate-900">Account &amp; Guardrail Profile</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-500 transition hover:bg-[#F8F9FA] hover:text-slate-900"
+            className="rounded-lg p-1.5 text-slate-500 transition hover:bg-[#F3F4F7] hover:text-slate-900"
             aria-label="Close modal"
           >
             <X className="h-4 w-4" />
@@ -214,7 +214,7 @@ export function AuthProfileModal({
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-3 border-b border-[#E5E7EB] bg-[#F8F9FA] px-2 pt-2 text-xs font-semibold">
+        <div className="grid grid-cols-3 border-b border-[#DEE0E9] bg-[#F3F4F7] px-2 pt-2 text-xs font-semibold">
           {(
             [
               { id: "auth", label: "Sign Up / Log In" },
@@ -235,7 +235,7 @@ export function AuthProfileModal({
                 }}
                 className={`rounded-t-lg border-b-2 px-3 py-2.5 transition ${
                   tab === item.id
-                    ? "border-[#C2410C] bg-white text-[#C2410C]"
+                    ? "border-[#1F2A7A] bg-white text-[#1F2A7A]"
                     : disabled
                       ? "cursor-not-allowed border-transparent text-slate-300"
                       : "border-transparent text-slate-600 hover:text-slate-900"
@@ -263,7 +263,7 @@ export function AuthProfileModal({
           {tab === "demo" && (
             <form onSubmit={handleDemoSubmit} className="space-y-4">
               <p className="text-xs text-slate-500">
-                Spin up an isolated demo user via <code className="rounded bg-[#F8F9FA] px-1 py-0.5 text-[#C2410C]">/api/eval/token</code> to test diet rules, allergen traps, or high-value confirmations in one click.
+                Create a temporary demo profile in one click to test dietary rules, allergen checks, and high-value order confirmations.
               </p>
 
               <div className="grid grid-cols-2 gap-3">
@@ -272,7 +272,7 @@ export function AuthProfileModal({
                   <select
                     value={demoCity}
                     onChange={(e) => setDemoCity(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-[#DEE0E9] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1F2A7A] focus:outline-none"
                   >
                     {SUPPORTED_CITIES.map((c) => (
                       <option key={c} value={c}>
@@ -290,7 +290,7 @@ export function AuthProfileModal({
                     step={50}
                     value={demoBudget}
                     onChange={(e) => setDemoBudget(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-[#DEE0E9] px-3 py-2 text-sm text-slate-900 focus:border-[#1F2A7A] focus:outline-none"
                   />
                 </label>
               </div>
@@ -305,8 +305,8 @@ export function AuthProfileModal({
                       onClick={() => setDemoDiet(opt.value)}
                       className={`rounded-xl border px-2 py-2 text-xs font-semibold transition ${
                         demoDiet === opt.value
-                          ? "border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]"
-                          : "border-[#E5E7EB] bg-white text-slate-600 hover:border-slate-300"
+                          ? "border-[#1F2A7A] bg-[#FFF3D1] text-[#1F2A7A]"
+                          : "border-[#DEE0E9] bg-white text-slate-600 hover:border-slate-300"
                       }`}
                     >
                       {opt.label}
@@ -328,7 +328,7 @@ export function AuthProfileModal({
               <button
                 type="submit"
                 disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C2410C] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#9A3412] disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1F2A7A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#151E60] disabled:opacity-60"
               >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserCheck className="h-4 w-4" />}
                 Launch Demo Profile
@@ -338,7 +338,7 @@ export function AuthProfileModal({
 
           {tab === "auth" && (
             <form onSubmit={handleAuthSubmit} className="space-y-3.5">
-              <div className="inline-flex rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-1 text-xs font-semibold">
+              <div className="inline-flex rounded-xl border border-[#DEE0E9] bg-[#F3F4F7] p-1 text-xs font-semibold">
                 <button
                   type="button"
                   onClick={() => setAuthMode("login")}
@@ -367,7 +367,7 @@ export function AuthProfileModal({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="mt-1 w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-[#DEE0E9] px-3 py-2 text-sm text-slate-900 focus:border-[#1F2A7A] focus:outline-none"
                 />
               </label>
 
@@ -380,7 +380,7 @@ export function AuthProfileModal({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="mt-1 w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-[#DEE0E9] px-3 py-2 text-sm text-slate-900 focus:border-[#1F2A7A] focus:outline-none"
                 />
               </label>
 
@@ -392,7 +392,7 @@ export function AuthProfileModal({
                       <select
                         value={signupCity}
                         onChange={(e) => setSignupCity(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-[#DEE0E9] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1F2A7A] focus:outline-none"
                       >
                         {SUPPORTED_CITIES.map((c) => (
                           <option key={c} value={c}>
@@ -409,7 +409,7 @@ export function AuthProfileModal({
                         min={50}
                         value={signupBudget}
                         onChange={(e) => setSignupBudget(Number(e.target.value))}
-                        className="mt-1 w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-[#DEE0E9] px-3 py-2 text-sm text-slate-900 focus:border-[#1F2A7A] focus:outline-none"
                       />
                     </label>
                   </div>
@@ -421,7 +421,7 @@ export function AuthProfileModal({
                       required
                       value={signupAddress}
                       onChange={(e) => setSignupAddress(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
+                      className="mt-1 w-full rounded-xl border border-[#DEE0E9] px-3 py-2 text-sm text-slate-900 focus:border-[#1F2A7A] focus:outline-none"
                     />
                   </label>
 
@@ -435,8 +435,8 @@ export function AuthProfileModal({
                           onClick={() => setSignupDiet(opt.value)}
                           className={`rounded-xl border px-2 py-2 text-xs font-semibold transition ${
                             signupDiet === opt.value
-                              ? "border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]"
-                              : "border-[#E5E7EB] bg-white text-slate-600 hover:border-slate-300"
+                              ? "border-[#1F2A7A] bg-[#FFF3D1] text-[#1F2A7A]"
+                              : "border-[#DEE0E9] bg-white text-slate-600 hover:border-slate-300"
                           }`}
                         >
                           {opt.label}
@@ -460,7 +460,7 @@ export function AuthProfileModal({
               <button
                 type="submit"
                 disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C2410C] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#9A3412] disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1F2A7A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#151E60] disabled:opacity-60"
               >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {authMode === "login" ? "Log In" : "Create Account"}
@@ -476,7 +476,7 @@ export function AuthProfileModal({
                   <select
                     value={editCity}
                     onChange={(e) => setEditCity(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-[#DEE0E9] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1F2A7A] focus:outline-none"
                   >
                     {SUPPORTED_CITIES.map((c) => (
                       <option key={c} value={c}>
@@ -494,7 +494,7 @@ export function AuthProfileModal({
                     step={50}
                     value={editBudget}
                     onChange={(e) => setEditBudget(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-[#DEE0E9] px-3 py-2 text-sm text-slate-900 focus:border-[#1F2A7A] focus:outline-none"
                   />
                 </label>
               </div>
@@ -506,7 +506,7 @@ export function AuthProfileModal({
                   required
                   value={editAddress}
                   onChange={(e) => setEditAddress(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm text-slate-900 focus:border-[#EA580C] focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-[#DEE0E9] px-3 py-2 text-sm text-slate-900 focus:border-[#1F2A7A] focus:outline-none"
                 />
               </label>
 
@@ -520,8 +520,8 @@ export function AuthProfileModal({
                       onClick={() => setEditDiet(opt.value)}
                       className={`rounded-xl border px-2 py-2 text-xs font-semibold transition ${
                         editDiet === opt.value
-                          ? "border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]"
-                          : "border-[#E5E7EB] bg-white text-slate-600 hover:border-slate-300"
+                          ? "border-[#1F2A7A] bg-[#FFF3D1] text-[#1F2A7A]"
+                          : "border-[#DEE0E9] bg-white text-slate-600 hover:border-slate-300"
                       }`}
                     >
                       {opt.label}
@@ -544,7 +544,7 @@ export function AuthProfileModal({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#C2410C] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#9A3412] disabled:opacity-60"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#1F2A7A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#151E60] disabled:opacity-60"
                 >
                   {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                   Save Changes
@@ -555,7 +555,7 @@ export function AuthProfileModal({
                     onLogout();
                     onClose();
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-3 py-2.5 text-xs font-semibold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#DEE0E9] px-3 py-2.5 text-xs font-semibold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   Sign Out

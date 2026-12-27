@@ -493,7 +493,7 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-white text-slate-900">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[#F3F4F7] text-slate-900">
       <TopBar
         profile={profile}
         activeTab={activeTab}
@@ -506,7 +506,7 @@ export default function HomePage() {
         onOpenAuthModal={openModal}
       />
 
-      <main className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col lg:flex-row">
+      <main className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col lg:flex-row lg:gap-5 lg:p-5">
         {activeTab === "chat" && (
           <ChatPanel
             profile={profile}
@@ -550,7 +550,13 @@ export default function HomePage() {
           onUpdateQuantity={handleUpdateCartQuantity}
           onRemoveItem={handleRemoveCartItem}
           onClearCart={handleClearCart}
-          onReviewOrder={() => sendPromptInChat("Please preview my current cart order")}
+          onReviewOrder={() => {
+            if (!cart || cart.items.length === 0) return;
+            const summary = cart.items.map((it) => `${it.quantity}x ${it.name}`).join(", ");
+            sendPromptInChat(
+              `My cart already has ${summary} from ${cart.restaurant_name || "the restaurant"} (total ₹${cart.total_amount}). Please preview my cart as-is for confirmation without adding more items.`
+            );
+          }}
           onOpenAuthModal={openModal}
         />
       </main>

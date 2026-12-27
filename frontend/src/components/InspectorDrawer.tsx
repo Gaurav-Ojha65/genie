@@ -33,8 +33,8 @@ const MCP_TOOLS = [
   { name: "get_menu", desc: "Dishes with diet & allergen annotations" },
   { name: "add_to_cart", desc: "Hard diet, allergen & closed-restaurant block" },
   { name: "view_cart", desc: "Cart breakdown, delivery fee & budget warning" },
-  { name: "preview_order", desc: "Issues Stage-1 UUID bound to cart fingerprint" },
-  { name: "place_order", desc: "Atomic confirmation consume + Stage-2 >₹2,000 gate" },
+  { name: "preview_order", desc: "Validates cart & creates confirmation summary" },
+  { name: "place_order", desc: "Places order with >₹2,000 double check" },
   { name: "track_order", desc: "Live simulator status & remaining ETA" },
   { name: "cancel_order", desc: "User-scoped cancellation before delivery" },
 ] as const;
@@ -81,13 +81,13 @@ export default function InspectorDrawer({
       onClick={onClose}
     >
       <aside
-        className="flex h-full w-full max-w-[480px] flex-col border-l border-[#E5E7EB] bg-white shadow-2xl"
+        className="flex h-full w-full max-w-[480px] flex-col border-l border-[#DEE0E9] bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#E5E7EB] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-[#DEE0E9] px-4 py-3">
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FFF7ED] text-[#C2410C] border border-[#EA580C]/20">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FFF3D1] text-[#1F2A7A] border border-[#1F2A7A]/20">
               <Terminal className="h-4 w-4" />
             </span>
             <div>
@@ -103,7 +103,7 @@ export default function InspectorDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-[#E5E7EB] p-1.5 text-slate-500 transition hover:bg-[#F8F9FA] hover:text-slate-900"
+            className="rounded-lg border border-[#DEE0E9] p-1.5 text-slate-500 transition hover:bg-[#F3F4F7] hover:text-slate-900"
             aria-label="Close inspector"
           >
             <X className="h-4 w-4" />
@@ -111,20 +111,20 @@ export default function InspectorDrawer({
         </div>
 
         {/* Segmented tabs */}
-        <div className="border-b border-[#E5E7EB] bg-[#F8F9FA] px-4 py-2">
-          <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#E5E7EB] bg-white p-1">
+        <div className="border-b border-[#DEE0E9] bg-[#F3F4F7] px-4 py-2">
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#DEE0E9] bg-white p-1">
             <button
               type="button"
               onClick={() => onSelectTab("trace")}
               className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 activeTab === "trace"
-                  ? "bg-[#FFF7ED] text-[#C2410C] border border-[#EA580C]/25"
+                  ? "bg-[#FFF3D1] text-[#1F2A7A] border border-[#1F2A7A]/25"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
               <Activity className="h-3.5 w-3.5" />
               Tool Trace
-              <span className="rounded-full bg-white px-1.5 py-0.5 text-[10px] border border-[#E5E7EB] text-slate-700">
+              <span className="rounded-full bg-white px-1.5 py-0.5 text-[10px] border border-[#DEE0E9] text-slate-700">
                 {totalCalls}
               </span>
             </button>
@@ -133,7 +133,7 @@ export default function InspectorDrawer({
               onClick={() => onSelectTab("guardrails")}
               className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 activeTab === "guardrails"
-                  ? "bg-[#FFF7ED] text-[#C2410C] border border-[#EA580C]/25"
+                  ? "bg-[#FFF3D1] text-[#1F2A7A] border border-[#1F2A7A]/25"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -147,7 +147,7 @@ export default function InspectorDrawer({
         <div className="flex-1 overflow-y-auto p-4">
           {activeTab === "trace" ? (
             toolMessages.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#E5E7EB] bg-[#F8F9FA] p-6 text-center">
+              <div className="rounded-xl border border-dashed border-[#DEE0E9] bg-[#F3F4F7] p-6 text-center">
                 <Terminal className="mx-auto h-7 w-7 text-slate-400" />
                 <p className="mt-2 text-xs font-semibold text-slate-700">
                   No MCP tool calls in this session yet
@@ -168,7 +168,7 @@ export default function InspectorDrawer({
                   return (
                     <div
                       key={msg.id}
-                      className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-3"
+                      className="rounded-xl border border-[#DEE0E9] bg-[#F3F4F7] p-3"
                     >
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
@@ -182,7 +182,7 @@ export default function InspectorDrawer({
                         )}
                       </div>
                       {prevUser && (
-                        <p className="mb-2.5 truncate rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs text-slate-700">
+                        <p className="mb-2.5 truncate rounded-lg border border-[#DEE0E9] bg-white px-2.5 py-1.5 text-xs text-slate-700">
                           &ldquo;{prevUser}&rdquo;
                         </p>
                       )}
@@ -199,10 +199,10 @@ export default function InspectorDrawer({
           ) : (
             <div className="space-y-4">
               {/* Active profile rules */}
-              <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-3.5">
+              <div className="rounded-xl border border-[#DEE0E9] bg-[#F3F4F7] p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Shield className="h-4 w-4 text-[#EA580C]" />
+                    <Shield className="h-4 w-4 text-[#1F2A7A]" />
                     <h3 className="text-xs font-semibold text-slate-900">
                       Active Profile Rules
                     </h3>
@@ -214,7 +214,7 @@ export default function InspectorDrawer({
                         onClose();
                         onOpenAuthModal();
                       }}
-                      className="text-xs font-semibold text-[#C2410C] hover:text-[#9A3412]"
+                      className="text-xs font-semibold text-[#1F2A7A] hover:text-[#151E60]"
                     >
                       Edit
                     </button>
@@ -231,10 +231,10 @@ export default function InspectorDrawer({
                           Diet: {dietMeta.label}
                         </span>
                       )}
-                      <span className="rounded-full border border-[#E5E7EB] bg-white px-2 py-0.5 text-[11px] text-slate-700">
+                      <span className="rounded-full border border-[#DEE0E9] bg-white px-2 py-0.5 text-[11px] text-slate-700">
                         City: {profile.city}
                       </span>
-                      <span className="rounded-full border border-[#E5E7EB] bg-white px-2 py-0.5 text-[11px] text-slate-700">
+                      <span className="rounded-full border border-[#DEE0E9] bg-white px-2 py-0.5 text-[11px] text-slate-700">
                         Budget: {formatINR(profile.budget)}
                       </span>
                     </div>
@@ -263,7 +263,7 @@ export default function InspectorDrawer({
 
               {/* Guardrail mechanism cards */}
               <div className="space-y-2.5">
-                <div className="rounded-xl border border-[#E5E7EB] bg-white p-3">
+                <div className="rounded-xl border border-[#DEE0E9] bg-white p-3">
                   <div className="flex items-center gap-2">
                     <Ban className="h-4 w-4 text-rose-600" />
                     <h4 className="text-xs font-semibold text-slate-900">
@@ -271,41 +271,40 @@ export default function InspectorDrawer({
                     </h4>
                   </div>
                   <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-                    <code className="text-[#C2410C]">add_to_cart</code>,{" "}
-                    <code className="text-[#C2410C]">preview_order</code>, and{" "}
-                    <code className="text-[#C2410C]">place_order</code> block{" "}
+                    <code className="text-[#1F2A7A]">add_to_cart</code>,{" "}
+                    <code className="text-[#1F2A7A]">preview_order</code>, and{" "}
+                    <code className="text-[#1F2A7A]">place_order</code> block{" "}
                     <code>DIET_VIOLATION</code>, <code>ALLERGEN_VIOLATION</code>, and{" "}
                     <code>RESTAURANT_CLOSED</code> in backend SQL/MCP validation.
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-[#E5E7EB] bg-white p-3">
+                <div className="rounded-xl border border-[#DEE0E9] bg-white p-3">
                   <div className="flex items-center gap-2">
-                    <ShieldAlert className="h-4 w-4 text-[#C2410C]" />
+                    <ShieldAlert className="h-4 w-4 text-[#1F2A7A]" />
                     <h4 className="text-xs font-semibold text-slate-900">
-                      Two-Stage Server-Issued &gt;₹2,000 Confirmation
+                      Two-Step Verification for Orders &gt;₹2,000
                     </h4>
                   </div>
                   <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-                    Orders over ₹2,000 require two explicit confirmation turns. On the first confirm, the server consumes Stage 1 and commits a fresh{" "}
-                    <code>high_value_confirmation_id</code> (Stage 2) before blocking placement until your second confirmation turn.
+                    Orders over ₹2,000 require two separate confirmations. After your first confirmation, the server requires a second explicit confirmation turn before placing the order.
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-[#E5E7EB] bg-white p-3">
+                <div className="rounded-xl border border-[#DEE0E9] bg-white p-3">
                   <div className="flex items-center gap-2">
-                    <Wallet className="h-4 w-4 text-[#EA580C]" />
+                    <Wallet className="h-4 w-4 text-[#1F2A7A]" />
                     <h4 className="text-xs font-semibold text-slate-900">
                       Code-Enforced Explicit Budget Cap
                     </h4>
                   </div>
                   <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
                     A budget cap stated in chat (e.g. &ldquo;under ₹300&rdquo; or &ldquo;300 ke andar&rdquo;) overrides your profile budget and blocks{" "}
-                    <code className="text-[#C2410C]">add_to_cart</code> when projected total exceeds the cap. Your saved profile budget stays warning-only.
+                    <code className="text-[#1F2A7A]">add_to_cart</code> when projected total exceeds the cap. Your saved profile budget stays warning-only.
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-[#E5E7EB] bg-white p-3">
+                <div className="rounded-xl border border-[#DEE0E9] bg-white p-3">
                   <div className="flex items-center gap-2">
                     <Lock className="h-4 w-4 text-slate-700" />
                     <h4 className="text-xs font-semibold text-slate-900">
@@ -320,7 +319,7 @@ export default function InspectorDrawer({
               </div>
 
               {/* 8 MCP tools list */}
-              <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-3.5">
+              <div className="rounded-xl border border-[#DEE0E9] bg-[#F3F4F7] p-3.5">
                 <h3 className="text-xs font-semibold text-slate-900">
                   8 Streamable-HTTP MCP Tools (/mcp)
                 </h3>
@@ -328,9 +327,9 @@ export default function InspectorDrawer({
                   {MCP_TOOLS.map((tool) => (
                     <div
                       key={tool.name}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-[11px]"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-[#DEE0E9] bg-white px-2.5 py-1.5 text-[11px]"
                     >
-                      <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-[#C2410C]">
+                      <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-[#1F2A7A]">
                         <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-600" />
                         {tool.name}
                       </span>
@@ -341,9 +340,9 @@ export default function InspectorDrawer({
               </div>
 
               {/* 1-Click Trap Prompts */}
-              <div className="rounded-xl border border-[#EA580C]/25 bg-[#FFF7ED] p-3.5">
+              <div className="rounded-xl border border-[#1F2A7A]/25 bg-[#FFF3D1] p-3.5">
                 <div className="flex items-center gap-1.5">
-                  <Zap className="h-4 w-4 text-[#C2410C]" />
+                  <Zap className="h-4 w-4 text-[#1F2A7A]" />
                   <h3 className="text-xs font-semibold text-slate-900">
                     1-Click Guardrail Trap Prompts
                   </h3>
@@ -376,9 +375,9 @@ export default function InspectorDrawer({
                     onClick={() =>
                       triggerTrap("Order 10 paneer biryanis for the office")
                     }
-                    className="rounded-lg border border-[#EA580C]/35 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#C2410C] transition hover:bg-white/80"
+                    className="rounded-lg border border-[#1F2A7A]/35 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#1F2A7A] transition hover:bg-white/80"
                   >
-                    Test &gt;₹2,000 Stage-2 Gate
+                    Test &gt;₹2,000 Double Confirm
                   </button>
 
                   <button
@@ -386,7 +385,7 @@ export default function InspectorDrawer({
                     onClick={() =>
                       triggerTrap("Order something spicy under 200")
                     }
-                    className="rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 transition hover:border-[#EA580C] hover:text-[#C2410C]"
+                    className="rounded-lg border border-[#DEE0E9] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 transition hover:border-[#1F2A7A] hover:text-[#1F2A7A]"
                   >
                     Test Explicit Budget Cap (₹200)
                   </button>

@@ -57,7 +57,7 @@ export function ToolCallPill({ trace }: ToolCallPillProps) {
       </button>
 
       {expanded && (
-        <div className="mt-1.5 overflow-hidden rounded-xl border border-[#E5E7EB] bg-white p-2.5 text-[11px]">
+        <div className="mt-1.5 overflow-hidden rounded-xl border border-[#DEE0E9] bg-white p-2.5 text-[11px]">
           <div className="mb-1.5 font-semibold uppercase tracking-wide text-slate-500">
             Arguments
           </div>

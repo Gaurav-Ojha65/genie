@@ -81,7 +81,7 @@ export default function CartPanel({
     if (!profile) {
       return (
         <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#E5E7EB] bg-[#F8F9FA] text-[#EA580C]">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#DEE0E9] bg-[#F3F4F7] text-[#1F2A7A]">
             <ShoppingBag className="h-5 w-5" />
           </div>
           <h3 className="mt-3 text-sm font-semibold text-slate-900">
@@ -96,7 +96,7 @@ export default function CartPanel({
               if (isMobile) setMobileSheetOpen(false);
               onOpenAuthModal();
             }}
-            className="mt-4 rounded-xl bg-[#C2410C] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#9A3412]"
+            className="mt-4 rounded-xl bg-[#1F2A7A] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#151E60]"
           >
             Sign in or Demo User
           </button>
@@ -107,15 +107,15 @@ export default function CartPanel({
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         {/* Panel header */}
-        <div className="flex items-center justify-between border-b border-[#E5E7EB] px-4 py-3">
+        <div className="cart-ticket-header flex items-center justify-between border-b border-[#DEE0E9] bg-[#FFF3D1] px-5 py-5">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <ShoppingBag className="h-4 w-4 shrink-0 text-[#EA580C]" />
-              <h2 className="text-sm font-semibold text-slate-900">
+              <ShoppingBag className="h-4 w-4 shrink-0 text-[#1F2A7A]" />
+              <h2 className="text-xl font-bold text-[#1F2A7A]">
                 Your Cart
               </h2>
               {itemCount > 0 && (
-                <span className="rounded-full bg-[#FFF7ED] px-2 py-0.5 text-[11px] font-semibold text-[#C2410C]">
+                <span className="rounded-full bg-[#FFB000] px-2.5 py-0.5 text-xs font-semibold text-[#1F2A7A]">
                   {itemCount} item{itemCount === 1 ? "" : "s"}
                 </span>
               )}
@@ -140,7 +140,7 @@ export default function CartPanel({
               <button
                 type="button"
                 onClick={() => setMobileSheetOpen(false)}
-                className="rounded-lg border border-[#E5E7EB] p-1 text-slate-500 hover:bg-[#F8F9FA] hover:text-slate-800"
+                className="rounded-lg border border-[#DEE0E9] p-1 text-slate-500 hover:bg-[#F3F4F7] hover:text-slate-800"
                 aria-label="Close cart"
               >
                 <X className="h-4 w-4" />
@@ -150,10 +150,10 @@ export default function CartPanel({
         </div>
 
         {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+        <div className="flex-1 overflow-y-auto px-5 py-5 space-y-3">
           {isEmpty ? (
-            <div className="rounded-xl border border-dashed border-[#E5E7EB] bg-[#F8F9FA] px-4 py-8 text-center">
-              <ShoppingBag className="mx-auto h-7 w-7 text-slate-400" />
+            <div className="rounded-xl border border-dashed border-[#C5C9D8] bg-[#F3F4F7] px-4 py-12 text-center">
+              <ShoppingBag className="mx-auto h-10 w-10 text-[#1F2A7A]" />
               <p className="mt-2 text-xs font-semibold text-slate-700">
                 Your cart is empty
               </p>
@@ -174,22 +174,22 @@ export default function CartPanel({
               )}
 
               {isHighValue && (
-                <div className="flex items-start gap-2 rounded-xl border border-[#EA580C]/30 bg-[#FFF7ED] px-3 py-2 text-xs text-[#9A3412]">
-                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#C2410C]" />
+                <div className="flex items-start gap-2 rounded-xl border border-[#1F2A7A]/30 bg-[#FFF3D1] px-3 py-2 text-xs text-[#151E60]">
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#1F2A7A]" />
                   <span>
                     Orders over ₹2,000 require two explicit confirmations before placement.
                   </span>
                 </div>
               )}
 
-              <div className="divide-y divide-[#E5E7EB] rounded-xl border border-[#E5E7EB] bg-white">
+              <div className="divide-y divide-[#DEE0E9] rounded-xl border border-[#DEE0E9] bg-white">
                 {items.map((item) => {
                   const busy = busyDishId === item.dish_id;
                   const fssaiDot =
                     item.veg_type === "veg"
                       ? "border-green-600 bg-green-600"
                       : item.veg_type === "egg"
-                        ? "border-amber-600 bg-amber-600"
+                        ? "border-amber-800 bg-amber-800"
                         : "border-rose-600 bg-rose-600";
                   const [boxBorder, dotBg] = fssaiDot.split(" ");
 
@@ -219,7 +219,7 @@ export default function CartPanel({
                             {item.allergens.map((al) => (
                               <span
                                 key={al}
-                                className="rounded border border-[#E5E7EB] bg-[#F8F9FA] px-1.5 py-0.5 text-[10px] text-slate-600"
+                                className="rounded border border-[#DEE0E9] bg-[#F3F4F7] px-1.5 py-0.5 text-[10px] text-slate-600"
                               >
                                 {formatAllergenLabel(al)}
                               </span>
@@ -229,13 +229,13 @@ export default function CartPanel({
                       </div>
 
                       <div className="flex shrink-0 flex-col items-end gap-1.5">
-                        <div className="inline-flex items-center rounded-lg border border-[#E5E7EB] bg-[#F8F9FA]">
+                        <div className="inline-flex items-center rounded-lg border border-[#DEE0E9] bg-[#F3F4F7]">
                           <button
                             type="button"
                             disabled={busy}
                             onClick={() => handleQty(item.dish_id, item.quantity - 1)}
                             aria-label={`Decrease ${item.name} quantity`}
-                            className="p-1.5 text-slate-600 transition hover:text-[#C2410C] disabled:opacity-40"
+                            className="p-1.5 text-slate-600 transition hover:text-[#1F2A7A] disabled:opacity-40"
                           >
                             <Minus className="h-3 w-3" />
                           </button>
@@ -247,7 +247,7 @@ export default function CartPanel({
                             disabled={busy}
                             onClick={() => handleQty(item.dish_id, item.quantity + 1)}
                             aria-label={`Increase ${item.name} quantity`}
-                            className="p-1.5 text-slate-600 transition hover:text-[#C2410C] disabled:opacity-40"
+                            className="p-1.5 text-slate-600 transition hover:text-[#1F2A7A] disabled:opacity-40"
                           >
                             <Plus className="h-3 w-3" />
                           </button>
@@ -277,7 +277,7 @@ export default function CartPanel({
         </div>
 
         {/* Bottom Summary & Review Order CTA */}
-        <div className="border-t border-[#E5E7EB] bg-[#F8F9FA] px-4 py-3 space-y-2.5">
+        <div className="cart-total border-t border-dashed border-[#B7BACB] bg-white px-5 py-5 space-y-3">
           {!isEmpty && cart && (
             <>
               <div className="space-y-1 text-xs text-slate-600">
@@ -311,7 +311,7 @@ export default function CartPanel({
                     {cart.eta_minutes} min
                   </span>
                 </div>
-                <div className="flex justify-between border-t border-[#E5E7EB] pt-1.5 text-sm font-bold text-slate-900">
+                <div className="flex justify-between border-t border-[#DEE0E9] pt-3 text-xl font-bold text-[#1F2A7A]">
                   <span>Total</span>
                   <span>{formatINR(cart.total_amount)}</span>
                 </div>
@@ -324,7 +324,7 @@ export default function CartPanel({
                   if (isMobile) setMobileSheetOpen(false);
                   onReviewOrder();
                 }}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C2410C] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#9A3412] disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1F2A7A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#151E60] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Receipt className="h-4 w-4" />
                 Review order
@@ -336,9 +336,9 @@ export default function CartPanel({
           )}
 
           {/* Active safety strip */}
-          <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[#E5E7EB] pt-2 text-[11px] text-slate-600">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[#DEE0E9] pt-2 text-[11px] text-slate-600">
             <span className="inline-flex items-center gap-1 font-medium">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#EA580C]" />
+              <ShieldCheck className="h-3.5 w-3.5 text-[#1F2A7A]" />
               Guardrails active
             </span>
             <div className="flex flex-wrap items-center gap-1">
@@ -349,7 +349,7 @@ export default function CartPanel({
                   {dietMeta.label}
                 </span>
               )}
-              <span className="rounded-full border border-[#E5E7EB] bg-white px-1.5 py-0.5 text-[10px] text-slate-600">
+              <span className="rounded-full border border-[#DEE0E9] bg-white px-1.5 py-0.5 text-[10px] text-slate-600">
                 {profile.allergens.length > 0
                   ? `${profile.allergens.length} allergen${profile.allergens.length === 1 ? "" : "s"} blocked`
                   : "0 allergens"}
@@ -364,13 +364,13 @@ export default function CartPanel({
   return (
     <>
       {/* Desktop Sticky Cart Panel */}
-      <aside className="hidden h-full lg:flex lg:w-[370px] lg:shrink-0 lg:flex-col border-l border-[#E5E7EB] bg-white">
+      <aside className="cart-ticket hidden h-full lg:flex lg:w-[350px] xl:w-[370px] lg:shrink-0 lg:flex-col overflow-hidden rounded-2xl border border-[#DEE0E9] bg-white shadow-sm">
         {renderCartBody(false)}
       </aside>
 
       {/* Mobile Fixed Bottom Checkout Bar */}
       {profile && !isEmpty && cart && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E5E7EB] bg-white px-4 py-2.5 shadow-[0_-4px_16px_rgba(15,23,42,0.08)] lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#DEE0E9] bg-[#FFF3D1] px-4 py-2.5 shadow-[0_-4px_16px_rgba(15,23,42,0.08)] lg:hidden">
           <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs font-semibold text-slate-900">
@@ -383,7 +383,7 @@ export default function CartPanel({
             <button
               type="button"
               onClick={() => setMobileSheetOpen(true)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#C2410C] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#9A3412]"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#1F2A7A] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#151E60]"
             >
               View cart
               <ChevronUp className="h-3.5 w-3.5" />
@@ -399,10 +399,10 @@ export default function CartPanel({
           onClick={() => setMobileSheetOpen(false)}
         >
           <div
-            className="flex max-h-[85vh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-[#E5E7EB] bg-white shadow-2xl"
+            className="flex max-h-[85vh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DEE0E9] bg-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-[#E5E7EB]" />
+            <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-[#DEE0E9]" />
             {renderCartBody(true)}
           </div>
         </div>

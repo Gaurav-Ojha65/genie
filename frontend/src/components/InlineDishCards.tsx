@@ -58,13 +58,13 @@ function SpiceDots({ level }: { level: number }) {
       className="inline-flex items-center gap-0.5 text-[11px] text-slate-600"
       title={`Spice level ${clamped}/5`}
     >
-      <Flame className="h-3 w-3 text-[#EA580C]" />
+      <Flame className="h-3 w-3 text-[#1F2A7A]" />
       <span className="inline-flex gap-0.5">
         {[1, 2, 3, 4, 5].map((idx) => (
           <span
             key={idx}
             className={`h-1.5 w-1.5 rounded-full ${
-              idx <= clamped ? "bg-[#EA580C]" : "bg-[#E5E7EB]"
+              idx <= clamped ? "bg-[#1F2A7A]" : "bg-[#DEE0E9]"
             }`}
           />
         ))}
@@ -125,10 +125,10 @@ export default function InlineDishCards({
     <div className="space-y-3">
       {/* Compact Restaurant Cards (when search_restaurants ran without get_menu in this turn) */}
       {menus.length === 0 && restaurants.length > 0 && (
-        <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-3">
+        <div className="rounded-xl border border-[#DEE0E9] bg-[#F3F4F7] p-3">
           <div className="mb-2 flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-              <Store className="h-3.5 w-3.5 text-[#EA580C]" />
+              <Store className="h-3.5 w-3.5 text-[#1F2A7A]" />
               Matching restaurants
             </span>
             <span className="text-[11px] text-slate-500">
@@ -140,22 +140,22 @@ export default function InlineDishCards({
             {restaurants.map((r) => (
               <div
                 key={r.id}
-                className={`flex flex-col justify-between rounded-lg border border-[#E5E7EB] bg-white p-2.5 ${
+                className={`flex flex-col justify-between rounded-lg border border-[#DEE0E9] bg-white p-2.5 ${
                   !r.is_open ? "opacity-65" : ""
                 }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h4 className="truncate text-xs font-semibold text-slate-900">
+                      <h4 className="truncate text-lg font-bold text-[#1F2A7A]">
                         {r.name}
                       </h4>
                       <p className="truncate text-[11px] text-slate-500">
                         {r.cuisine} • {"₹".repeat(Math.max(1, Math.min(4, r.price_band)))}
                       </p>
                     </div>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#FFF7ED] px-1.5 py-0.5 text-[11px] font-semibold text-[#C2410C]">
-                      <Star className="h-3 w-3 fill-[#EA580C] text-[#EA580C]" />
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#FFF3D1] px-1.5 py-0.5 text-[11px] font-semibold text-[#1F2A7A]">
+                      <Star className="h-3 w-3 fill-[#1F2A7A] text-[#1F2A7A]" />
                       {r.rating.toFixed(1)}
                     </span>
                   </div>
@@ -183,7 +183,7 @@ export default function InlineDishCards({
                   type="button"
                   onClick={() => onInspectMenu(r)}
                   disabled={!r.is_open}
-                  className="mt-2.5 w-full rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 transition hover:border-[#EA580C] hover:bg-[#FFF7ED] hover:text-[#C2410C] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-2.5 w-full rounded-lg border border-[#DEE0E9] bg-[#F3F4F7] px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 transition hover:border-[#1F2A7A] hover:bg-[#FFF3D1] hover:text-[#1F2A7A] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {r.is_open ? "View menu" : "Currently closed"}
                 </button>
@@ -204,14 +204,14 @@ export default function InlineDishCards({
         return (
           <div
             key={restaurant.id}
-            className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-white"
+            className="menu-ticket overflow-hidden rounded-xl border border-[#DEE0E9] bg-white"
           >
             {/* Restaurant strip header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] bg-[#F8F9FA] px-3.5 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#B7BACB] bg-[#FFF3D1] px-4 py-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <UtensilsCrossed className="h-3.5 w-3.5 shrink-0 text-[#EA580C]" />
-                  <span className="truncate text-xs font-semibold text-slate-900">
+                  <UtensilsCrossed className="h-3.5 w-3.5 shrink-0 text-[#1F2A7A]" />
+                  <span className="truncate text-lg font-bold text-[#1F2A7A]">
                     {restaurant.name}
                   </span>
                   <span
@@ -250,7 +250,7 @@ export default function InlineDishCards({
                       const target = dishes.find((d) => d.id === dishError.dishId);
                       if (target) handleAdd(target, true);
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#C2410C] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#9A3412] disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#1F2A7A] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#151E60] disabled:opacity-50"
                   >
                     <RefreshCw className="h-3 w-3" />
                     Replace cart
@@ -260,7 +260,7 @@ export default function InlineDishCards({
             )}
 
             {/* Dish rows */}
-            <div className="divide-y divide-[#E5E7EB]">
+            <div className="divide-y divide-[#DEE0E9]">
               {visibleDishes.map((dish) => {
                 const issues = dish.safety_issues || [];
                 const isUnsafe = dish.is_safe === false || issues.length > 0;
@@ -272,14 +272,14 @@ export default function InlineDishCards({
                 return (
                   <div
                     key={dish.id}
-                    className={`flex items-start justify-between gap-3 px-3.5 py-2.5 ${
-                      !canAdd ? "bg-[#F8F9FA] opacity-70" : "bg-white"
+                    className={`flex items-start justify-between gap-3 px-4 py-3 ${
+                      !canAdd ? "bg-[#F3F4F7] opacity-70" : "bg-white"
                     }`}
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <VegDietSymbol vegType={dish.veg_type} />
-                        <span className="text-xs font-semibold text-slate-900">
+                        <span className="text-sm font-semibold text-slate-900">
                           {dish.name}
                         </span>
                         {dish.jain_friendly && (
@@ -288,7 +288,7 @@ export default function InlineDishCards({
                           </span>
                         )}
                         {inCartQty > 0 && (
-                          <span className="rounded-full bg-[#FFF7ED] px-1.5 py-0.5 text-[10px] font-semibold text-[#C2410C] border border-[#EA580C]/25">
+                          <span className="rounded-full bg-[#FFF3D1] px-1.5 py-0.5 text-[10px] font-semibold text-[#1F2A7A] border border-[#1F2A7A]/25">
                             In cart ×{inCartQty}
                           </span>
                         )}
@@ -303,7 +303,7 @@ export default function InlineDishCards({
                           {dish.eta_minutes ? `${dish.eta_minutes} min` : `${dish.prep_minutes}m prep`}
                         </span>
                         <span className="inline-flex items-center gap-0.5 text-slate-500">
-                          <Star className="h-3 w-3 fill-[#EA580C] text-[#EA580C]" />
+                          <Star className="h-3 w-3 fill-[#1F2A7A] text-[#1F2A7A]" />
                           {dish.rating.toFixed(1)}
                         </span>
                         <SpiceDots level={dish.spice_level} />
@@ -315,7 +315,7 @@ export default function InlineDishCards({
                           {dish.allergens.map((al) => (
                             <span
                               key={al}
-                              className="rounded border border-[#E5E7EB] bg-[#F8F9FA] px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
+                              className="rounded border border-[#DEE0E9] bg-[#F3F4F7] px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
                             >
                               {formatAllergenLabel(al)}
                             </span>
@@ -352,7 +352,7 @@ export default function InlineDishCards({
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleAdd(dish, false)}
-                          className="inline-flex min-w-[68px] items-center justify-center gap-1 rounded-lg bg-[#C2410C] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#9A3412] disabled:cursor-not-allowed disabled:opacity-60"
+                          className="inline-flex min-w-[86px] items-center justify-center gap-1 rounded-lg bg-[#1F2A7A] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#151E60] disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {isBusy ? (
                             "Adding..."
@@ -380,7 +380,7 @@ export default function InlineDishCards({
             </div>
 
             {hiddenCount > 0 && (
-              <div className="border-t border-[#E5E7EB] bg-[#F8F9FA] px-3.5 py-1.5 text-[11px] text-slate-500">
+              <div className="border-t border-[#DEE0E9] bg-[#F3F4F7] px-3.5 py-1.5 text-[11px] text-slate-500">
                 Showing {visibleDishes.length} of {dishes.length} menu items
               </div>
             )}

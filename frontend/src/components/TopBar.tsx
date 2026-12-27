@@ -6,13 +6,13 @@ import {
   MessageSquare,
   ReceiptText,
   ShieldAlert,
-  Sparkles,
   Terminal,
   UserCircle2,
   Volume2,
   VolumeX,
   Wallet,
 } from "lucide-react";
+import { GenieLogo } from "./GenieLogo";
 import type { NavTab, UserProfile } from "@/lib/types";
 import { formatAllergenLabel, formatINR, getDietBadgeMeta } from "@/lib/utils";
 
@@ -48,32 +48,20 @@ export function TopBar({
   const dietMeta = profile ? getDietBadgeMeta(profile.diet) : null;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#E5E7EB] bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-5">
-        {/* Brand */}
+    <header className="genie-header sticky top-0 z-30 bg-[#1F2A7A] text-white">
+      <div className="mx-auto flex h-[76px] max-w-[1600px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#C2410C] text-white shadow-sm">
-            <Sparkles className="h-4.5 w-4.5" />
-          </div>
+          <GenieLogo className="h-12 w-12 shrink-0" />
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-lg">
-                Twiggy Genie
-              </h1>
-              <span className="hidden rounded-full border border-[#EA580C]/25 bg-[#FFF7ED] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#C2410C] xl:inline-flex">
-                MCP Copilot
-              </span>
-            </div>
-            <p className="hidden text-[11px] text-slate-500 xl:block">
-              Guardrail-first AI food ordering
-            </p>
+            <h1 className="brand-name truncate text-xl font-extrabold leading-none text-white sm:text-2xl">Twiggy Genie</h1>
+            <p className="mt-1 hidden text-xs text-white/75 sm:block">AI food ordering</p>
           </div>
         </div>
 
         {/* Center Segmented Switcher (Desktop/Tablet) */}
         <nav
           aria-label="Primary sections"
-          className="hidden items-center gap-1 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-1 md:flex"
+          className="hidden items-center gap-1 rounded-xl border border-white/20 bg-white/10 p-1 md:flex"
         >
           {NAV_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -85,14 +73,14 @@ export function TopBar({
                 onClick={() => onSelectTab(tab.id)}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   active
-                    ? "bg-white text-[#C2410C] shadow-xs border border-[#E5E7EB]"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-[#FFB000] text-[#171B36] shadow-sm"
+                    : "text-white/85 hover:text-white hover:bg-white/10"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
                 <span>{tab.label}</span>
                 {tab.id === "orders" && activeOrderCount > 0 && (
-                  <span className="rounded-full bg-[#C2410C] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                  <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold leading-none text-current">
                     {activeOrderCount}
                   </span>
                 )}
@@ -107,13 +95,14 @@ export function TopBar({
           <button
             type="button"
             onClick={onOpenInspector}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#F8F9FA] px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-[#EA580C]/40 hover:bg-[#FFF7ED] hover:text-[#C2410C]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
+            aria-label="Inspector"
             title="Inspect live MCP tool calls and backend guardrails"
           >
-            <Terminal className="h-3.5 w-3.5 text-[#EA580C]" />
+            <Terminal className="h-3.5 w-3.5 text-[#FFB000]" />
             <span className="hidden sm:inline">Inspector</span>
             {toolCallCount > 0 && (
-              <span className="rounded-full bg-[#FFF7ED] px-1.5 py-0.5 text-[10px] font-bold text-[#C2410C] border border-[#EA580C]/25">
+              <span className="rounded-full bg-[#FFF3D1] px-1.5 py-0.5 text-[10px] font-bold text-[#1F2A7A] border border-[#1F2A7A]/25">
                 {toolCallCount}
               </span>
             )}
@@ -123,13 +112,14 @@ export function TopBar({
           <button
             type="button"
             onClick={onOpenAuthModal}
-            className="flex max-w-[44vw] items-center gap-2 rounded-full border border-[#E5E7EB] bg-[#F8F9FA] px-2.5 py-1.5 text-left text-xs transition hover:border-[#EA580C]/40 hover:bg-[#FFF7ED] sm:max-w-none sm:px-3"
+            className="flex max-w-[44vw] items-center gap-2 rounded-full border border-white/25 bg-white px-2.5 py-1.5 text-left text-xs transition hover:bg-[#FFF3D1] sm:max-w-none sm:px-3"
+            aria-label="Profile and preferences"
             title="Click to switch account, launch a demo profile, or edit preferences"
           >
             {profile && dietMeta ? (
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="inline-flex items-center gap-1 truncate font-semibold text-slate-800">
-                  <MapPin className="h-3.5 w-3.5 shrink-0 text-[#EA580C]" />
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-[#1F2A7A]" />
                   <span className="truncate">{profile.city}</span>
                 </span>
                 <span className="hidden text-slate-300 sm:inline">•</span>
@@ -152,7 +142,7 @@ export function TopBar({
               </div>
             ) : (
               <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
-                <UserCircle2 className="h-4 w-4 text-[#C2410C]" />
+                <UserCircle2 className="h-4 w-4 text-[#1F2A7A]" />
                 <span className="hidden sm:inline">Sign in / Demo</span>
                 <span className="sm:hidden">Sign in</span>
               </span>
@@ -167,8 +157,8 @@ export function TopBar({
             title={ttsEnabled ? "Read-aloud voice enabled" : "Enable read-aloud voice"}
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition ${
               ttsEnabled
-                ? "border-[#EA580C]/40 bg-[#FFF7ED] text-[#C2410C]"
-                : "border-[#E5E7EB] bg-[#F8F9FA] text-slate-600 hover:bg-white hover:text-slate-900"
+                ? "border-[#FFB000] bg-[#FFB000] text-[#171B36]"
+                : "border-white/25 bg-white/10 text-white hover:bg-white/20"
             }`}
           >
             {ttsEnabled ? (
@@ -181,7 +171,7 @@ export function TopBar({
       </div>
 
       {/* Mobile Segmented Switcher */}
-      <div className="border-t border-[#E5E7EB] bg-[#F8F9FA] px-3 py-1.5 md:hidden">
+      <div className="border-t border-white/15 bg-[#1F2A7A] px-3 py-1.5 md:hidden">
         <nav aria-label="Mobile sections" className="grid grid-cols-3 gap-1">
           {NAV_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -193,14 +183,14 @@ export function TopBar({
                 onClick={() => onSelectTab(tab.id)}
                 className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
                   active
-                    ? "border border-[#E5E7EB] bg-white text-[#C2410C] shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-[#FFB000] text-[#171B36] shadow-xs"
+                    : "text-white/85 hover:text-white hover:bg-white/10"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
                 <span>{tab.label}</span>
                 {tab.id === "orders" && activeOrderCount > 0 && (
-                  <span className="rounded-full bg-[#C2410C] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                  <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold leading-none text-current">
                     {activeOrderCount}
                   </span>
                 )}
