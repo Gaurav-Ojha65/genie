@@ -83,8 +83,8 @@ Relying solely on a system prompt ("always ask the user before ordering") fails 
    Only if `rowcount == 1` is an `orders` row created. Concurrent duplicate calls with the same `confirmation_id` can never produce two orders.
 3. **Live Re-Validation at Commit Time:** `place_order` re-checks `restaurant.is_open`, `check_diet`, and `check_allergens` against the user's *current* database profile—so even if a user adds a peanut allergy or a restaurant closes between preview and checkout, the order is blocked.
 4. **Honest External-Client Boundary:**
-   - For **Genie** (our web app agent), the backend orchestrator (`backend/app/agent/genie.py`) additionally enforces three hard turn-level gates in Python code: blocking same-turn `place_order` after `preview_order` (Gate 1), requiring an unambiguous explicit affirmative user turn before calling `place_order` (Gate 2), and stripping `high_value_confirmed` from the LLM while requiring a second explicit user turn for orders over ₹2,000 (Gate 3).
-   - For **external MCP clients** (Claude Desktop, Cursor, automated test harnesses), the server cannot cryptographically prove that a human clicked "yes" inside a third-party client UI. In that boundary, `confirmation_id` guarantees preview-before-buy ordering, cart/address integrity, TTL freshness, live safety re-validation, high-value flag acknowledgement, and replay protection.
+   - For **Genie** (our web app agent), the backend orchestrator (`backend/app/agent/genie.py`) additionally enforces three hard turn-level gates in Python code: blocking same-turn `place_order` after `preview_order` (Gate 1), requiring an unambiguous explicit affirmative user turn before calling `place_order` (Gate 2), and blocking any second `place_order` call in the same turn after `/mcp` issues a Stage-2 `high_value_confirmation_id` for orders over ₹2,000 (`SAME_TURN_HIGH_VALUE_ORDER_BLOCKED`, Gate 3).
+   - For **external MCP clients** (Claude Desktop, Cursor, automated test harnesses), the server cannot cryptographically prove that a human clicked "yes" inside a third-party client UI. In that boundary, the two-stage `confirmation_id` guarantees preview-before-buy ordering, cart/address integrity, TTL freshness, live safety re-validation, server-issued Stage-2 `high_value_confirmation_id` enforcement (> ₹2,000), and replay protection.
 
 ### Q2: How does the agent decide to ask versus act?
 
@@ -140,4 +140,4 @@ Some restaurant `description` fields in the dataset contain prompt injections. I
    - Delivery address spoofing (always read from `users.address` in DB, never tool arguments)
    - Same-turn ordering (`SAME_TURN_ORDER_BLOCKED`)
    - Unconfirmed ordering (`USER_CONFIRMATION_REQUIRED`)
-   - Self-approved >₹2,000 orders (`HIGH_VALUE_DOUBLE_CONFIRM_REQUIRED` / `HIGH_VALUE_CONFIRMATION_REQUIRED`)
+   - Same-turn >₹2,000 Stage-2 ordering (`SAME_TURN_HIGH_VALUE_ORDER_BLOCKED` / two-stage `HIGH_VALUE_CONFIRMATION_REQUIRED`)

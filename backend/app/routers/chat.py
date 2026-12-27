@@ -5,12 +5,12 @@ from collections.abc import AsyncGenerator
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agent.genie import GenieAgent
+from app.agent.genie import GenieAgent, LLMRateLimitError
 from app.auth import bearer_scheme, get_current_user
 from app.db import get_db
 from app.models import User
@@ -46,6 +46,8 @@ class ChatUsage(BaseModel):
     prompt_tokens: int
     completion_tokens: int
     latency_ms: int
+    retry_wait_ms: int = 0
+    net_latency_ms: int = 0
 
 
 class ChatResponse(BaseModel):
@@ -67,15 +69,22 @@ async def chat(
     raw_token: str = Depends(_extract_raw_token),
     db: AsyncSession = Depends(get_db),
     agent: GenieAgent = Depends(get_agent),
-) -> dict[str, Any]:
+) -> Any:
     """Run a single conversational turn with Genie over /mcp."""
-    return await agent.run_turn(
-        db=db,
-        user=current_user,
-        raw_token=raw_token,
-        message=payload.message,
-        session_id=payload.session_id,
-    )
+    try:
+        return await agent.run_turn(
+            db=db,
+            user=current_user,
+            raw_token=raw_token,
+            message=payload.message,
+            session_id=payload.session_id,
+        )
+    except LLMRateLimitError as exc:
+        return JSONResponse(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": str(exc.retry_after_seconds)},
+            content={"error": {"code": "LLM_RATE_LIMITED", "message": str(exc)}},
+        )
 
 
 @chat_router.post("/chat/stream")
@@ -89,23 +98,29 @@ async def chat_stream(
     """Stream Genie tool calls, tool results, assistant tokens, cart updates, and done via SSE."""
 
     async def event_generator() -> AsyncGenerator[str, None]:
-        async for ev in agent.execute_turn_events(
-            db=db,
-            user=current_user,
-            raw_token=raw_token,
-            message=payload.message,
-            session_id=payload.session_id,
-            stream_tokens=True,
-        ):
-            name = ev["event"]
-            data = ev["data"]
-            if name == "done":
-                yield _format_sse(
-                    "done",
-                    {"session_id": data["session_id"], "usage": data["usage"]},
-                )
-            else:
-                yield _format_sse(name, data)
+        try:
+            async for ev in agent.execute_turn_events(
+                db=db,
+                user=current_user,
+                raw_token=raw_token,
+                message=payload.message,
+                session_id=payload.session_id,
+                stream_tokens=True,
+            ):
+                name = ev["event"]
+                data = ev["data"]
+                if name == "done":
+                    yield _format_sse(
+                        "done",
+                        {"session_id": data["session_id"], "usage": data["usage"]},
+                    )
+                else:
+                    yield _format_sse(name, data)
+        except LLMRateLimitError as exc:
+            yield _format_sse(
+                "error",
+                {"code": "LLM_RATE_LIMITED", "message": str(exc)},
+            )
 
     return StreamingResponse(
         event_generator(),

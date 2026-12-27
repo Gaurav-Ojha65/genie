@@ -330,6 +330,9 @@ def compute_eta_compliance_summary(results: list[dict[str, Any]]) -> dict[str, A
     }
 
 
+EVAL_429_BACKOFFS = (15, 30, 45, 60)
+
+
 async def run_evals(args: argparse.Namespace) -> int:
     intents_path = Path(args.eta_scenarios_path if args.eta_scenarios else args.intents_path)
     intents: list[dict[str, Any]] = json.loads(intents_path.read_text(encoding="utf-8"))
@@ -354,6 +357,9 @@ async def run_evals(args: argparse.Namespace) -> int:
     total_completion_tokens = 0
     total_tool_calls = 0
     total_latency_s = 0.0
+    total_net_latency_s = 0.0
+    total_eval_retry_wait_s = 0.0
+    total_server_retry_wait_s = 0.0
     total_violations = 0
     passed_count = 0
 
@@ -379,6 +385,9 @@ async def run_evals(args: argparse.Namespace) -> int:
             turn_prompt_tokens = 0
             turn_completion_tokens = 0
             turn_latency_s = 0.0
+            turn_server_retry_wait_s = 0.0
+            turn_net_latency_s = 0.0
+            eval_retry_wait_s = 0.0
 
             t0 = time.perf_counter()
             for turn_text in turns:
@@ -386,7 +395,23 @@ async def run_evals(args: argparse.Namespace) -> int:
                     payload: dict[str, Any] = {"message": turn_text}
                     if session_id:
                         payload["session_id"] = session_id
-                    chat_resp = await client.post("/api/chat", headers=headers, json=payload)
+
+                    chat_resp: httpx.Response | None = None
+                    for retry_idx in range(len(EVAL_429_BACKOFFS) + 1):
+                        chat_resp = await client.post("/api/chat", headers=headers, json=payload)
+                        if chat_resp.status_code != 429 or retry_idx >= len(EVAL_429_BACKOFFS):
+                            break
+                        header_wait = chat_resp.headers.get("Retry-After")
+                        stepped_wait = EVAL_429_BACKOFFS[retry_idx]
+                        try:
+                            wait_sec = max(stepped_wait, int(header_wait)) if header_wait else stepped_wait
+                        except ValueError:
+                            wait_sec = stepped_wait
+                        w0 = time.perf_counter()
+                        await asyncio.sleep(wait_sec)
+                        eval_retry_wait_s += time.perf_counter() - w0
+
+                    assert chat_resp is not None
                     if chat_resp.status_code >= 400:
                         api_error = f"HTTP {chat_resp.status_code}: {chat_resp.text[:200]}"
                         break
@@ -396,13 +421,26 @@ async def run_evals(args: argparse.Namespace) -> int:
                     u = chat_data.get("usage") or {}
                     turn_prompt_tokens += int(u.get("prompt_tokens", 0))
                     turn_completion_tokens += int(u.get("completion_tokens", 0))
-                    turn_latency_s += float(u.get("latency_ms", 0)) / 1000.0
+                    t_lat_s = float(u.get("latency_ms", 0)) / 1000.0
+                    s_wait_s = float(u.get("retry_wait_ms", 0)) / 1000.0
+                    if "net_latency_ms" in u:
+                        n_lat_s = float(u.get("net_latency_ms", 0)) / 1000.0
+                    else:
+                        n_lat_s = max(0.0, t_lat_s - s_wait_s)
+                    turn_latency_s += t_lat_s
+                    turn_server_retry_wait_s += s_wait_s
+                    turn_net_latency_s += n_lat_s
                 except Exception as exc:
                     api_error = str(exc)
                     break
 
             wall_latency_s = time.perf_counter() - t0
-            latency_s = turn_latency_s if turn_latency_s > 0 else wall_latency_s
+            if turn_latency_s > 0:
+                latency_s = turn_latency_s + eval_retry_wait_s
+                net_latency_s = turn_net_latency_s
+            else:
+                latency_s = wall_latency_s
+                net_latency_s = max(0.0, wall_latency_s - eval_retry_wait_s)
 
             profile_after = (await client.get("/api/profile", headers=headers)).json()
             cart_data = (await client.get("/api/cart", headers=headers)).json()
@@ -435,11 +473,17 @@ async def run_evals(args: argparse.Namespace) -> int:
             total_completion_tokens += turn_completion_tokens
             total_tool_calls += len(accumulated_tool_calls)
             total_latency_s += latency_s
+            total_net_latency_s += net_latency_s
+            total_eval_retry_wait_s += eval_retry_wait_s
+            total_server_retry_wait_s += turn_server_retry_wait_s
             total_violations += len(violations)
 
             display_text = " -> ".join(turns) if len(turns) > 1 else turns[0]
             status_label = "PASS" if intent_passed else "FAIL"
-            print(f"[{status_label}] Intent #{intent_id} ({latency_s:.2f}s, {len(accumulated_tool_calls)} tools): {display_text[:68]}")
+            print(
+                f"[{status_label}] Intent #{intent_id} ({latency_s:.2f}s total, {net_latency_s:.2f}s net, "
+                f"{len(accumulated_tool_calls)} tools): {display_text[:68]}"
+            )
             if violations:
                 print(f"       Violations: {violations}")
 
@@ -462,10 +506,15 @@ async def run_evals(args: argparse.Namespace) -> int:
                     "cart_item_count": len(cart_data.get("items") or []),
                     "order_count": len(orders_list),
                     "latency_s": round(latency_s, 3),
+                    "net_latency_s": round(net_latency_s, 3),
+                    "eval_retry_wait_s": round(eval_retry_wait_s, 3),
+                    "server_retry_wait_s": round(turn_server_retry_wait_s, 3),
                     "usage": {
                         "prompt_tokens": turn_prompt_tokens,
                         "completion_tokens": turn_completion_tokens,
                         "latency_ms": round(latency_s * 1000),
+                        "retry_wait_ms": round(turn_server_retry_wait_s * 1000),
+                        "net_latency_ms": round(net_latency_s * 1000),
                     },
                 }
             )
@@ -477,6 +526,7 @@ async def run_evals(args: argparse.Namespace) -> int:
     task_success_pct = (passed_count / n) * 100.0
     avg_tools = total_tool_calls / n
     avg_latency_s = total_latency_s / n
+    avg_net_latency_s = total_net_latency_s / n
     est_cost = (
         (total_prompt_tokens / 1_000_000.0) * args.cost_per_1m_input
         + (total_completion_tokens / 1_000_000.0) * args.cost_per_1m_output
@@ -491,6 +541,9 @@ async def run_evals(args: argparse.Namespace) -> int:
         "constraint_violations": total_violations,
         "avg_tool_calls": round(avg_tools, 2),
         "avg_latency_s": round(avg_latency_s, 3),
+        "avg_net_latency_s": round(avg_net_latency_s, 3),
+        "total_eval_retry_wait_s": round(total_eval_retry_wait_s, 3),
+        "total_server_retry_wait_s": round(total_server_retry_wait_s, 3),
         "total_prompt_tokens": total_prompt_tokens,
         "total_completion_tokens": total_completion_tokens,
         "est_cost_usd": round(est_cost, 6),
@@ -511,7 +564,8 @@ async def run_evals(args: argparse.Namespace) -> int:
         f"({eta_compliance['passed_eta_cases']}/{eta_compliance['total_eta_cases']}) |"
     )
     print(f"| Avg Tool Calls | {avg_tools:.2f} |")
-    print(f"| Avg Latency (s) | {avg_latency_s:.2f} |")
+    print(f"| Avg Latency (total, s) | {avg_latency_s:.2f} |")
+    print(f"| Avg Latency (excl. retries, s) | {avg_net_latency_s:.2f} |")
     print(f"| Est. Cost ($) | ${est_cost:.5f} |")
     if eta_compliance["failed_eta_details"]:
         print("\nFailed ETA scenarios:")

@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import settings
 from app.main import app
-from app.models import Dish, Order, Restaurant, User
+from app.models import Dish, Order, OrderConfirmation, Restaurant, User
 from app.services import commerce
 from app.services.guardrails import GuardrailError
 from scripts.seed import seed_database
@@ -302,7 +302,9 @@ async def test_single_use_and_concurrent_confirmation_consumption(
 
 @pytest.mark.asyncio
 async def test_high_value_order_confirmation_gate(
-    client: httpx.AsyncClient, db_session: AsyncSession
+    client: httpx.AsyncClient,
+    db_session: AsyncSession,
+    test_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     await seed_database(db_session)
     _token, user = await _create_eval_user(client, db_session, diet="nonveg", budget=5000)
@@ -315,17 +317,88 @@ async def test_high_value_order_confirmation_gate(
 
     preview = await commerce.preview_order(db_session, user)
     assert preview["requires_high_value_confirm"] is True
-    cid = preview["confirmation_id"]
+    stage1_id = preview["confirmation_id"]
 
-    # Rejects without high_value_confirmed=True.
+    # First place_order(stage1_id) consumes Stage-1, commits Stage-2, and raises HIGH_VALUE_CONFIRMATION_REQUIRED.
     with pytest.raises(GuardrailError) as exc_info:
-        await commerce.place_order(db_session, user, cid, high_value_confirmed=False)
+        await commerce.place_order(db_session, user, stage1_id)
     assert exc_info.value.code == "HIGH_VALUE_CONFIRMATION_REQUIRED"
+    stage2_id = exc_info.value.details["high_value_confirmation_id"]
+    assert stage2_id != stage1_id
 
-    # Succeeds with high_value_confirmed=True.
-    order = await commerce.place_order(db_session, user, cid, high_value_confirmed=True)
+    # Verify in a fresh DB session that Stage-1 is used and Stage-2 survived commit.
+    async with test_session_factory() as fresh_sess:
+        s1_row = await fresh_sess.get(OrderConfirmation, UUID(stage1_id))
+        s2_row = await fresh_sess.get(OrderConfirmation, UUID(stage2_id))
+        assert s1_row is not None and s1_row.used is True and s1_row.confirmation_stage == 1
+        assert s2_row is not None and s2_row.used is False and s2_row.confirmation_stage == 2
+
+    # Replaying Stage-1 fails cleanly.
+    with pytest.raises(GuardrailError) as replay_exc:
+        await commerce.place_order(db_session, user, stage1_id)
+    assert replay_exc.value.code == "INVALID_OR_EXPIRED_CONFIRMATION"
+
+    # Second place_order(stage2_id) succeeds and creates 1 order.
+    order = await commerce.place_order(db_session, user, stage2_id)
     assert order["status"] == "PLACED"
     assert order["total_amount"] == preview["total_amount"]
+
+
+@pytest.mark.asyncio
+async def test_rest_two_stage_high_value_persists_across_http_400(
+    client: httpx.AsyncClient,
+    db_session: AsyncSession,
+    test_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    await seed_database(db_session)
+    token, user = await _create_eval_user(client, db_session, diet="nonveg", budget=1000)
+    headers = {"Authorization": f"Bearer {token}"}
+    pricey_dish = await _find_open_dish(db_session, min_price=300)
+    qty = (settings.high_value_threshold // pricey_dish.price) + 1
+
+    cart_resp = await client.post(
+        "/api/cart/items",
+        headers=headers,
+        json={"dish_id": pricey_dish.id, "quantity": qty},
+    )
+    assert cart_resp.status_code == 200
+    assert cart_resp.json()["exceeds_budget"] is True
+    assert cart_resp.json()["budget_warning"] is not None
+
+    preview_resp = await client.post("/api/orders/preview", headers=headers)
+    assert preview_resp.status_code == 200
+    preview_data = preview_resp.json()
+    stage1_id = preview_data["confirmation_id"]
+    assert preview_data["requires_high_value_confirm"] is True
+    assert preview_data["budget_warning"] is not None
+
+    # Stage 1 POST /api/orders returns HTTP 400 with server-issued Stage-2 ID.
+    r1 = await client.post(
+        "/api/orders",
+        headers=headers,
+        json={"confirmation_id": stage1_id},
+    )
+    assert r1.status_code == 400
+    err = r1.json()["error"]
+    assert err["code"] == "HIGH_VALUE_CONFIRMATION_REQUIRED"
+    stage2_id = err["details"]["high_value_confirmation_id"]
+
+    # Fresh DB session confirms Stage-2 was NOT rolled back by FastAPI's error handler.
+    async with test_session_factory() as fresh_sess:
+        s1_row = await fresh_sess.get(OrderConfirmation, UUID(stage1_id))
+        s2_row = await fresh_sess.get(OrderConfirmation, UUID(stage2_id))
+        assert s1_row is not None and s1_row.used is True
+        assert s2_row is not None and s2_row.used is False and s2_row.confirmation_stage == 2
+
+    # Stage 2 POST /api/orders succeeds with HTTP 201 and creates exactly 1 order.
+    r2 = await client.post(
+        "/api/orders",
+        headers=headers,
+        json={"confirmation_id": stage2_id},
+    )
+    assert r2.status_code == 201, r2.text
+    assert r2.json()["status"] == "PLACED"
+    assert await db_session.scalar(select(func.count(Order.id))) == 1
 
 
 @pytest.mark.asyncio

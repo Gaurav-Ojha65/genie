@@ -107,6 +107,7 @@ class CartOutput(BaseModel):
     eta_minutes: int = 0
     user_budget: int = 0
     exceeds_budget: bool = False
+    budget_warning: str | None = None
     requires_high_value_confirm: bool = False
 
 
@@ -114,6 +115,7 @@ class PreviewOrderOutput(BaseModel):
     ok: bool
     error: ErrorDetailOutput | None = None
     confirmation_id: str | None = None
+    confirmation_stage: int = 1
     restaurant_id: str | None = None
     restaurant_name: str | None = None
     items: list[CartItemOutput] = Field(default_factory=list)
@@ -124,6 +126,7 @@ class PreviewOrderOutput(BaseModel):
     eta_minutes: int = 0
     user_budget: int = 0
     exceeds_budget: bool = False
+    budget_warning: str | None = None
     requires_high_value_confirm: bool = False
     cart_fingerprint: str | None = None
     expires_at: str | None = None
@@ -297,9 +300,8 @@ async def preview_order() -> PreviewOrderOutput:
 @mcp.tool()
 async def place_order(
     confirmation_id: str,
-    high_value_confirmed: bool = False,
 ) -> PlaceOrderOutput:
-    """Place an order by atomically consuming a valid confirmation_id from preview_order."""
+    """Place an order by atomically consuming a valid confirmation_id from preview_order (or the server-issued high_value_confirmation_id for orders > ₹2,000)."""
     async with db_module.AsyncSessionLocal() as db:
         try:
             user = await _load_current_user(db)
@@ -307,7 +309,6 @@ async def place_order(
                 db,
                 user,
                 confirmation_id=confirmation_id,
-                high_value_confirmed=high_value_confirmed,
             )
             return PlaceOrderOutput(ok=True, **data)
         except GuardrailError as exc:

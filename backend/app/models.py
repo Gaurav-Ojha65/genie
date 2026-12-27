@@ -123,6 +123,9 @@ class CartItem(Base):
 
 class OrderConfirmation(Base):
     __tablename__ = "order_confirmations"
+    __table_args__ = (
+        CheckConstraint("confirmation_stage IN (1, 2)", name="ck_order_confirmations_stage"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -134,6 +137,7 @@ class OrderConfirmation(Base):
     cart_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
     total_amount: Mapped[int] = mapped_column(Integer, nullable=False)
     requires_high_value_confirm: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    confirmation_stage: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)

@@ -28,7 +28,6 @@ class AddCartItemRequest(BaseModel):
 
 class PlaceOrderRequest(BaseModel):
     confirmation_id: str = Field(min_length=1)
-    high_value_confirmed: bool = False
 
 
 @commerce_router.get("/restaurants")
@@ -142,7 +141,6 @@ async def create_order(
         db,
         current_user,
         confirmation_id=payload.confirmation_id,
-        high_value_confirmed=payload.high_value_confirmed,
     )
 
 

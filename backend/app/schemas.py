@@ -17,7 +17,14 @@ CITY_DEFAULT_COORDS: dict[str, tuple[float, float]] = {
     "Pune": (18.5204, 73.8567),
 }
 
-_CITY_LOOKUP: dict[str, str] = {name.lower(): name for name in CITY_DEFAULT_COORDS}
+_CITY_LOOKUP: dict[str, str] = {
+    **{name.lower(): name for name in CITY_DEFAULT_COORDS},
+    "bangalore": "Bengaluru",
+    "new delhi": "Delhi",
+    "bombay": "Mumbai",
+    "madras": "Chennai",
+    "poona": "Pune",
+}
 
 
 CANONICAL_ALLERGENS: frozenset[str] = frozenset(
@@ -99,8 +106,8 @@ def normalize_allergens(values: list[str] | None, *, strict: bool = False) -> li
 
 
 def normalize_city(value: str) -> str:
-    """Resolve city names case-insensitively to canonical supported city names."""
-    cleaned = value.strip()
+    """Resolve city names and aliases case-insensitively to canonical supported city names."""
+    cleaned = " ".join(value.strip().split())
     canonical = _CITY_LOOKUP.get(cleaned.lower())
     if canonical is None:
         supported = ", ".join(CITY_DEFAULT_COORDS)

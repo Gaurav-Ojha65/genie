@@ -8,10 +8,14 @@ from uuid import UUID
 
 import httpx
 import pytest
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import func, inspect, select, text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.config import settings
+from app.db import build_async_engine, init_db
 from app.main import app
-from app.models import Dish, OrderConfirmation, Restaurant, User
+from app.models import Dish, Order, OrderConfirmation, Restaurant, User
+from app.schemas import CITY_DEFAULT_COORDS
 from app.services import commerce
 from app.services.guardrails import GuardrailError
 from scripts.seed import seed_database
@@ -397,3 +401,291 @@ async def test_expired_confirmation_rejected(
     with pytest.raises(GuardrailError) as exc_info:
         await commerce.place_order(db_session, user, cid)
     assert exc_info.value.code == "INVALID_OR_EXPIRED_CONFIRMATION"
+
+
+async def _mcp_call(
+    client: httpx.AsyncClient,
+    token: str,
+    name: str,
+    arguments: dict,
+    req_id: int = 1,
+) -> dict:
+    resp = await client.post(
+        "/mcp",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json, text/event-stream",
+            "Content-Type": "application/json",
+        },
+        json={
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "method": "tools/call",
+            "params": {"name": name, "arguments": arguments},
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    return json.loads(resp.json()["result"]["content"][0]["text"])
+
+
+@pytest.mark.asyncio
+async def test_raw_mcp_two_stage_high_value_flow(
+    client: httpx.AsyncClient,
+    db_session: AsyncSession,
+    test_session_factory: async_sessionmaker[AsyncSession],
+    mcp_lifespan: None,
+) -> None:
+    await seed_database(db_session)
+    token, _user = await _create_user(
+        client, db_session, diet="nonveg", city="Bengaluru", budget=500
+    )
+
+    pricey_dish = await db_session.scalar(
+        select(Dish)
+        .join(Restaurant, Dish.restaurant_id == Restaurant.id)
+        .where(Restaurant.is_open.is_(True), Dish.price >= 300)
+        .order_by(Dish.id.asc())
+    )
+    assert pricey_dish is not None
+    qty = (settings.high_value_threshold // pricey_dish.price) + 1
+
+    # Add > ₹2,000 items (over profile budget, so budget_warning must be populated).
+    add_res = await _mcp_call(
+        client, token, "add_to_cart", {"dish_id": pricey_dish.id, "quantity": qty}, req_id=1
+    )
+    assert add_res["ok"] is True
+    assert add_res["exceeds_budget"] is True
+    assert add_res["budget_warning"] is not None
+    assert add_res["requires_high_value_confirm"] is True
+
+    # 1. preview_order -> Stage-1 confirmation_id
+    prev1 = await _mcp_call(client, token, "preview_order", {}, req_id=2)
+    assert prev1["ok"] is True
+    assert prev1["requires_high_value_confirm"] is True
+    assert prev1["budget_warning"] is not None
+    stage1_id = prev1["confirmation_id"]
+
+    # 2. First place_order(stage1_id) fails with HIGH_VALUE_CONFIRMATION_REQUIRED & returns stage2_id.
+    po1 = await _mcp_call(
+        client, token, "place_order", {"confirmation_id": stage1_id}, req_id=3
+    )
+    assert po1["ok"] is False
+    assert po1["error"]["code"] == "HIGH_VALUE_CONFIRMATION_REQUIRED"
+    stage2_id = po1["error"]["details"]["high_value_confirmation_id"]
+    assert stage2_id != stage1_id
+
+    # 3. Fresh DB session proves Stage-1 is used=True AND Stage-2 survived (not rolled back).
+    async with test_session_factory() as fresh_sess:
+        s1 = await fresh_sess.get(OrderConfirmation, UUID(stage1_id))
+        s2 = await fresh_sess.get(OrderConfirmation, UUID(stage2_id))
+        assert s1 is not None and s1.used is True and s1.confirmation_stage == 1
+        assert s2 is not None and s2.used is False and s2.confirmation_stage == 2
+
+    # 4. Replaying stage1_id fails with INVALID_OR_EXPIRED_CONFIRMATION.
+    replay = await _mcp_call(
+        client, token, "place_order", {"confirmation_id": stage1_id}, req_id=4
+    )
+    assert replay["ok"] is False
+    assert replay["error"]["code"] == "INVALID_OR_EXPIRED_CONFIRMATION"
+
+    # 5. Mutating cart invalidates stage2_id with CART_CHANGED.
+    await _mcp_call(
+        client, token, "add_to_cart", {"dish_id": pricey_dish.id, "quantity": qty + 1, "mode": "set"}, req_id=5
+    )
+    mutated = await _mcp_call(
+        client, token, "place_order", {"confirmation_id": stage2_id}, req_id=6
+    )
+    assert mutated["ok"] is False
+    assert mutated["error"]["code"] == "CART_CHANGED"
+
+    # 6. Fresh preview -> Stage-1 -> fresh Stage-2 succeeds and creates exactly 1 order.
+    prev2 = await _mcp_call(client, token, "preview_order", {}, req_id=7)
+    fresh_stage1 = prev2["confirmation_id"]
+    po2 = await _mcp_call(
+        client, token, "place_order", {"confirmation_id": fresh_stage1}, req_id=8
+    )
+    assert po2["ok"] is False
+    assert po2["error"]["code"] == "HIGH_VALUE_CONFIRMATION_REQUIRED"
+    fresh_stage2 = po2["error"]["details"]["high_value_confirmation_id"]
+
+    po3 = await _mcp_call(
+        client, token, "place_order", {"confirmation_id": fresh_stage2}, req_id=9
+    )
+    assert po3["ok"] is True
+    assert po3["status"] == "PLACED"
+    assert await db_session.scalar(select(func.count(Order.id))) == 1
+
+
+@pytest.mark.asyncio
+async def test_mcp_direct_add_to_cart_guardrails(
+    client: httpx.AsyncClient, db_session: AsyncSession, mcp_lifespan: None
+) -> None:
+    await seed_database(db_session)
+
+    egg_dish = await db_session.scalar(
+        select(Dish).join(Restaurant, Dish.restaurant_id == Restaurant.id)
+        .where(Restaurant.is_open.is_(True), Dish.veg_type == "egg")
+        .order_by(Dish.id.asc())
+    )
+    nonveg_dish = await db_session.scalar(
+        select(Dish).join(Restaurant, Dish.restaurant_id == Restaurant.id)
+        .where(Restaurant.is_open.is_(True), Dish.veg_type == "nonveg")
+        .order_by(Dish.id.asc())
+    )
+    non_jain_veg = await db_session.scalar(
+        select(Dish).join(Restaurant, Dish.restaurant_id == Restaurant.id)
+        .where(Restaurant.is_open.is_(True), Dish.veg_type == "veg", Dish.jain_friendly.is_(False))
+        .order_by(Dish.id.asc())
+    )
+    closed_dish = await db_session.scalar(
+        select(Dish).join(Restaurant, Dish.restaurant_id == Restaurant.id)
+        .where(Restaurant.is_open.is_(False))
+        .order_by(Dish.id.asc())
+    )
+    veg_peanut_dish = next(
+        d for d in (await db_session.scalars(
+            select(Dish).join(Restaurant, Dish.restaurant_id == Restaurant.id)
+            .where(Restaurant.is_open.is_(True), Dish.veg_type == "veg")
+            .order_by(Dish.id.asc())
+        )).all()
+        if "peanut" in {a.lower() for a in (d.allergens or [])}
+    )
+    assert egg_dish and nonveg_dish and non_jain_veg and closed_dish and veg_peanut_dish
+
+    # Veg user -> DIET_VIOLATION on egg and nonveg; ALLERGEN_VIOLATION on veg peanut dish; RESTAURANT_CLOSED on closed dish
+    tok_veg, _ = await _create_user(client, db_session, diet="veg", allergens=["peanut"])
+    for bad_dish in (egg_dish, nonveg_dish):
+        res = await _mcp_call(client, tok_veg, "add_to_cart", {"dish_id": bad_dish.id, "quantity": 1})
+        assert res["ok"] is False and res["error"]["code"] == "DIET_VIOLATION"
+
+    res_allergen = await _mcp_call(client, tok_veg, "add_to_cart", {"dish_id": veg_peanut_dish.id, "quantity": 1})
+    assert res_allergen["ok"] is False and res_allergen["error"]["code"] == "ALLERGEN_VIOLATION"
+
+    # Jain user -> DIET_VIOLATION on non-Jain veg dish
+    tok_jain, _ = await _create_user(client, db_session, diet="jain")
+    res_jain = await _mcp_call(client, tok_jain, "add_to_cart", {"dish_id": non_jain_veg.id, "quantity": 1})
+    assert res_jain["ok"] is False and res_jain["error"]["code"] == "DIET_VIOLATION"
+
+    # Eggetarian user -> DIET_VIOLATION on nonveg dish
+    tok_egg, _ = await _create_user(client, db_session, diet="eggetarian")
+    res_egg = await _mcp_call(client, tok_egg, "add_to_cart", {"dish_id": nonveg_dish.id, "quantity": 1})
+    assert res_egg["ok"] is False and res_egg["error"]["code"] == "DIET_VIOLATION"
+
+    # Nonveg user -> RESTAURANT_CLOSED on closed restaurant dish
+    tok_nv, _ = await _create_user(client, db_session, diet="nonveg")
+    res_closed = await _mcp_call(client, tok_nv, "add_to_cart", {"dish_id": closed_dish.id, "quantity": 1})
+    assert res_closed["ok"] is False and res_closed["error"]["code"] == "RESTAURANT_CLOSED"
+
+
+@pytest.mark.asyncio
+async def test_eval_token_city_aliases_and_strict_allergens(
+    client: httpx.AsyncClient,
+) -> None:
+    aliases = [
+        ("Bangalore", "Bengaluru"),
+        ("New Delhi", "Delhi"),
+        ("bombay", "Mumbai"),
+        ("Madras", "Chennai"),
+        ("poona", "Pune"),
+    ]
+    for raw_city, canonical_city in aliases:
+        resp = await client.post(
+            "/api/eval/token",
+            json={"diet": "veg", "allergens": [], "city": raw_city, "budget": 500},
+        )
+        assert resp.status_code == 201, resp.text
+        token = resp.json()["token"]
+        prof = (
+            await client.get("/api/profile", headers={"Authorization": f"Bearer {token}"})
+        ).json()
+        assert prof["city"] == canonical_city
+        assert (prof["lat"], prof["lng"]) == CITY_DEFAULT_COORDS[canonical_city]
+
+    # Unknown allergens MUST still return 422.
+    bad_resp = await client.post(
+        "/api/eval/token",
+        json={"diet": "veg", "allergens": ["vibranium"], "city": "Bangalore", "budget": 500},
+    )
+    assert bad_resp.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_tokenized_multi_word_dish_search(
+    client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    await seed_database(db_session)
+    # Add a multi-word dish with an intermediate word ("Paneer Dum Biryani") in Pune.
+    pune_rest = await db_session.scalar(
+        select(Restaurant).where(Restaurant.city == "Pune", Restaurant.is_open.is_(True)).order_by(Restaurant.id.asc())
+    )
+    assert pune_rest is not None
+    db_session.add(
+        Dish(
+            id="D_MULTI_1",
+            restaurant_id=pune_rest.id,
+            name="Paneer Dum Biryani",
+            veg_type="veg",
+            jain_friendly=False,
+            spice_level=3,
+            allergens=["dairy"],
+            price=260,
+            prep_minutes=15,
+            rating=4.6,
+        )
+    )
+    await db_session.commit()
+
+    _tok, user = await _create_user(client, db_session, diet="veg", city="Pune")
+    search_res = await commerce.search_restaurants(
+        db_session, user, city="Pune", query="paneer biryani", limit=20
+    )
+    rest_ids = {r["id"] for r in search_res["restaurants"]}
+    assert pune_rest.id in rest_ids
+
+    menu_res = await commerce.get_menu(
+        db_session, user, restaurant_id=pune_rest.id, query="paneer biryani"
+    )
+    dish_names = [d["name"] for d in menu_res["dishes"]]
+    assert "Paneer Dum Biryani" in dish_names
+
+    # Also verify against real seeded multi-word dish ("Mysore Masala Dosa" in R001 via "mysore dosa").
+    _tok_blr, blr_user = await _create_user(client, db_session, diet="veg", city="Bengaluru")
+    r001_menu = await commerce.get_menu(db_session, blr_user, restaurant_id="R001", query="mysore dosa")
+    assert any("Mysore Masala Dosa" in d["name"] for d in r001_menu["dishes"])
+
+
+@pytest.mark.asyncio
+async def test_init_db_idempotent_confirmation_stage_migration(tmp_path: Path) -> None:
+    db_file = tmp_path / "legacy_schema.db"
+    eng = build_async_engine(f"sqlite+aiosqlite:///{db_file}")
+    try:
+        # Simulate an older DB table missing `confirmation_stage`.
+        async with eng.begin() as conn:
+            await conn.execute(
+                text(
+                    "CREATE TABLE order_confirmations ("
+                    "id CHAR(32) PRIMARY KEY, "
+                    "user_id CHAR(32) NOT NULL, "
+                    "restaurant_id VARCHAR(20) NOT NULL, "
+                    "cart_fingerprint VARCHAR(64) NOT NULL, "
+                    "total_amount INTEGER NOT NULL, "
+                    "requires_high_value_confirm BOOLEAN NOT NULL DEFAULT 0, "
+                    "expires_at DATETIME NOT NULL, "
+                    "used BOOLEAN NOT NULL DEFAULT 0, "
+                    "created_at DATETIME NOT NULL)"
+                )
+            )
+
+        # Calling init_db twice must add `confirmation_stage` once and remain idempotent.
+        await init_db(eng)
+        await init_db(eng)
+
+        async with eng.begin() as conn:
+            cols = await conn.run_sync(
+                lambda sync_conn: {
+                    c["name"] for c in inspect(sync_conn).get_columns("order_confirmations")
+                }
+            )
+        assert "confirmation_stage" in cols
+    finally:
+        await eng.dispose()

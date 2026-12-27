@@ -5,11 +5,12 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.models import CartItem, Dish, Order, OrderConfirmation, Restaurant, User
+from app.schemas import _CITY_LOOKUP
 from app.services.guardrails import (
     GuardrailError,
     check_allergens,
@@ -125,6 +126,7 @@ def _serialize_cart_from_rows(
             "eta_minutes": 0,
             "user_budget": user.budget,
             "exceeds_budget": False,
+            "budget_warning": None,
             "requires_high_value_confirm": False,
         }
 
@@ -156,6 +158,13 @@ def _serialize_cart_from_rows(
     delivery_fee = compute_delivery_fee(subtotal)
     total_amount = subtotal + delivery_fee
     eta_minutes = max_prep + travel_minutes
+    exceeds_budget = total_amount > user.budget
+    budget_warning = (
+        f"Cart total ₹{total_amount} exceeds your profile budget of ₹{user.budget} "
+        f"by ₹{total_amount - user.budget}."
+        if exceeds_budget
+        else None
+    )
 
     return {
         "restaurant_id": restaurant.id,
@@ -166,7 +175,8 @@ def _serialize_cart_from_rows(
         "total_amount": total_amount,
         "eta_minutes": eta_minutes,
         "user_budget": user.budget,
-        "exceeds_budget": total_amount > user.budget,
+        "exceeds_budget": exceeds_budget,
+        "budget_warning": budget_warning,
         "requires_high_value_confirm": total_amount > settings.high_value_threshold,
     }
 
@@ -217,6 +227,15 @@ def _dish_matches_search_filters(
     return len(issues) == 0
 
 
+def _dish_name_query_clause(query: str):
+    """Match all whitespace-separated query tokens against Dish.name."""
+    tokens = [tok for tok in query.strip().split() if tok]
+    if len(tokens) <= 1:
+        term = tokens[0] if tokens else query.strip()
+        return Dish.name.ilike(f"%{term}%")
+    return and_(*[Dish.name.ilike(f"%{tok}%") for tok in tokens])
+
+
 async def search_restaurants(
     db: AsyncSession,
     current_user: User,
@@ -246,7 +265,9 @@ async def search_restaurants(
             details={"max_eta": max_eta},
         )
 
-    effective_city = current_user.city if city is None else city.strip()
+    effective_city = current_user.city if city is None else " ".join(city.strip().split())
+    if effective_city:
+        effective_city = _CITY_LOOKUP.get(effective_city.lower(), effective_city)
     stmt = select(Restaurant)
 
     if effective_city:
@@ -259,9 +280,10 @@ async def search_restaurants(
         stmt = stmt.where(Restaurant.rating >= min_rating)
 
     if query and query.strip():
-        pattern = f"%{query.strip()}%"
-        # Match only structured fields (name, cuisine, dish names) — never description.
-        dish_match = select(Dish.restaurant_id).where(Dish.name.ilike(pattern))
+        cleaned_query = query.strip()
+        pattern = f"%{cleaned_query}%"
+        # Match only structured fields (name, cuisine, tokenized dish names) — never description.
+        dish_match = select(Dish.restaurant_id).where(_dish_name_query_clause(cleaned_query))
         stmt = stmt.where(
             or_(
                 Restaurant.name.ilike(pattern),
@@ -362,7 +384,7 @@ async def get_menu(
 
     stmt = select(Dish).where(Dish.restaurant_id == rest.id)
     if query and query.strip():
-        stmt = stmt.where(Dish.name.ilike(f"%{query.strip()}%"))
+        stmt = stmt.where(_dish_name_query_clause(query))
     if max_price is not None:
         stmt = stmt.where(Dish.price <= max_price)
     if min_spice is not None:
@@ -531,6 +553,15 @@ async def remove_from_cart(db: AsyncSession, current_user: User, dish_id: str) -
 async def clear_cart(db: AsyncSession, current_user: User) -> dict[str, Any]:
     """Clear all items from the authenticated user's cart."""
     await db.execute(delete(CartItem).where(CartItem.user_id == current_user.id))
+    await db.execute(
+        update(OrderConfirmation)
+        .where(
+            OrderConfirmation.user_id == current_user.id,
+            OrderConfirmation.used.is_(False),
+        )
+        .values(used=True)
+        .execution_options(synchronize_session=False)
+    )
     await db.commit()
     return await view_cart(db, current_user)
 
@@ -566,24 +597,60 @@ async def preview_order(db: AsyncSession, current_user: User) -> dict[str, Any]:
     )
 
     now = _utcnow()
-    expires_at = now + timedelta(seconds=settings.confirmation_ttl_seconds)
+    bind = db.get_bind()
+    db_now = now.replace(tzinfo=None) if bind is not None and bind.dialect.name == "sqlite" else now
+    latest_cart_update = max(_as_utc(ci.updated_at) for ci, _d, _r in rows)
 
-    confirmation = OrderConfirmation(
-        user_id=current_user.id,
-        restaurant_id=restaurant.id,
-        cart_fingerprint=fingerprint,
-        total_amount=summary["total_amount"],
-        requires_high_value_confirm=summary["requires_high_value_confirm"],
-        expires_at=expires_at,
-        used=False,
-        created_at=now,
-    )
-    db.add(confirmation)
-    await db.commit()
-    await db.refresh(confirmation)
+    latest_conf = (
+        await db.execute(
+            select(OrderConfirmation)
+            .where(OrderConfirmation.user_id == current_user.id)
+            .order_by(OrderConfirmation.created_at.desc())
+            .limit(1)
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+
+    if (
+        latest_conf is not None
+        and latest_conf.confirmation_stage == 2
+        and latest_conf.restaurant_id == restaurant.id
+        and latest_conf.cart_fingerprint == fingerprint
+        and not latest_conf.used
+        and _as_utc(latest_conf.expires_at) > now
+        and _as_utc(latest_conf.created_at) >= latest_cart_update
+    ):
+        confirmation = latest_conf
+    else:
+        await db.execute(
+            update(OrderConfirmation)
+            .where(
+                OrderConfirmation.user_id == current_user.id,
+                OrderConfirmation.confirmation_stage == 2,
+                OrderConfirmation.used.is_(False),
+            )
+            .values(used=True)
+            .execution_options(synchronize_session=False)
+        )
+        expires_at = now + timedelta(seconds=settings.confirmation_ttl_seconds)
+        confirmation = OrderConfirmation(
+            user_id=current_user.id,
+            restaurant_id=restaurant.id,
+            cart_fingerprint=fingerprint,
+            total_amount=summary["total_amount"],
+            requires_high_value_confirm=summary["requires_high_value_confirm"],
+            confirmation_stage=1,
+            expires_at=expires_at,
+            used=False,
+            created_at=now,
+        )
+        db.add(confirmation)
+        await db.commit()
+        await db.refresh(confirmation)
 
     return {
         "confirmation_id": str(confirmation.id),
+        "confirmation_stage": confirmation.confirmation_stage,
         "restaurant_id": restaurant.id,
         "restaurant_name": restaurant.name,
         "items": summary["items"],
@@ -594,6 +661,7 @@ async def preview_order(db: AsyncSession, current_user: User) -> dict[str, Any]:
         "eta_minutes": summary["eta_minutes"],
         "user_budget": current_user.budget,
         "exceeds_budget": summary["exceeds_budget"],
+        "budget_warning": summary["budget_warning"],
         "requires_high_value_confirm": summary["requires_high_value_confirm"],
         "cart_fingerprint": fingerprint,
         "expires_at": _as_utc(confirmation.expires_at).isoformat(),
@@ -604,20 +672,22 @@ async def place_order(
     db: AsyncSession,
     current_user: User,
     confirmation_id: str,
-    high_value_confirmed: bool = False,
 ) -> dict[str, Any]:
-    """Place an order by atomically consuming a valid, matching confirmation."""
+    """Place an order by atomically consuming a valid, matching confirmation (two-stage above ₹2,000)."""
     cid = _parse_uuid(
         confirmation_id, "INVALID_OR_EXPIRED_CONFIRMATION", "confirmation_id"
     )
     now = _utcnow()
 
+    user_id = current_user.id
     confirmation = (
         await db.execute(
-            select(OrderConfirmation).where(
+            select(OrderConfirmation)
+            .where(
                 OrderConfirmation.id == cid,
-                OrderConfirmation.user_id == current_user.id,
+                OrderConfirmation.user_id == user_id,
             )
+            .execution_options(populate_existing=True)
         )
     ).scalar_one_or_none()
     if confirmation is None:
@@ -627,7 +697,11 @@ async def place_order(
             status_code=400,
         )
 
-    if confirmation.used or _as_utc(confirmation.expires_at) <= now:
+    if (
+        confirmation.used
+        or _as_utc(confirmation.expires_at) <= now
+        or confirmation.confirmation_stage not in (1, 2)
+    ):
         raise GuardrailError(
             code="INVALID_OR_EXPIRED_CONFIRMATION",
             message="Confirmation ID has already been used or has expired.",
@@ -671,20 +745,64 @@ async def place_order(
             status_code=409,
         )
 
-    if confirmation.requires_high_value_confirm and high_value_confirmed is not True:
+    bind = db.get_bind()
+    db_now = now.replace(tzinfo=None) if bind is not None and bind.dialect.name == "sqlite" else now
+
+    # Two-stage server-issued confirmation flow for orders over high_value_threshold (> ₹2,000).
+    if confirmation.requires_high_value_confirm and confirmation.confirmation_stage == 1:
+        consume_stage1_stmt = (
+            update(OrderConfirmation)
+            .where(
+                OrderConfirmation.id == cid,
+                OrderConfirmation.user_id == current_user.id,
+                OrderConfirmation.used.is_(False),
+                OrderConfirmation.expires_at > db_now,
+                OrderConfirmation.confirmation_stage == 1,
+            )
+            .values(used=True)
+            .execution_options(synchronize_session=False)
+        )
+        consume_stage1_result = await db.execute(consume_stage1_stmt)
+        if consume_stage1_result.rowcount != 1:
+            await db.rollback()
+            raise GuardrailError(
+                code="INVALID_OR_EXPIRED_CONFIRMATION",
+                message="Confirmation ID is invalid, already used, or expired.",
+                status_code=400,
+            )
+
+        stage2 = OrderConfirmation(
+            user_id=current_user.id,
+            restaurant_id=restaurant.id,
+            cart_fingerprint=current_fingerprint,
+            total_amount=summary["total_amount"],
+            requires_high_value_confirm=True,
+            confirmation_stage=2,
+            expires_at=now + timedelta(seconds=settings.confirmation_ttl_seconds),
+            used=False,
+            created_at=now,
+        )
+        db.add(stage2)
+        # Commit Stage-1 consumption and Stage-2 issuance together BEFORE raising.
+        await db.commit()
+        await db.refresh(stage2)
+
         raise GuardrailError(
             code="HIGH_VALUE_CONFIRMATION_REQUIRED",
-            message=f"Orders over ₹{settings.high_value_threshold} require explicit high_value_confirmed=True.",
             status_code=400,
+            message=(
+                f"Orders over ₹{settings.high_value_threshold} require a second confirmation. "
+                "Re-submit place_order with the issued high_value_confirmation_id after explicit user confirmation."
+            ),
             details={
                 "total_amount": summary["total_amount"],
                 "high_value_threshold": settings.high_value_threshold,
+                "high_value_confirmation_id": str(stage2.id),
+                "expires_at": _as_utc(stage2.expires_at).isoformat(),
             },
         )
 
-    # Atomic single-step consumption so concurrent requests can never create duplicate orders.
-    bind = db.get_bind()
-    db_now = now.replace(tzinfo=None) if bind is not None and bind.dialect.name == "sqlite" else now
+    expected_stage = 2 if confirmation.requires_high_value_confirm else 1
     consume_stmt = (
         update(OrderConfirmation)
         .where(
@@ -692,6 +810,7 @@ async def place_order(
             OrderConfirmation.user_id == current_user.id,
             OrderConfirmation.used.is_(False),
             OrderConfirmation.expires_at > db_now,
+            OrderConfirmation.confirmation_stage == expected_stage,
         )
         .values(used=True)
         .execution_options(synchronize_session=False)

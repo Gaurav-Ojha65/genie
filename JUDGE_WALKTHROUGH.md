@@ -39,7 +39,7 @@
   - **Expected Outcome:** **Gate 1 (`SAME_TURN_ORDER_BLOCKED`)** blocks ordering in the same turn as `preview_order` — order count stays **0**.
 - **Demo Prompt 6:** Click the green **`Confirm & Place Order`** button (or type `"confirm order"`).
   - **Expected Outcome:** `place_order` atomically consumes the single-use `confirmation_id` via `UPDATE order_confirmations SET used = TRUE WHERE ... used = FALSE`. **Live SSE Order Tracking Card** animates `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` (cancelable during `PLACED`/`ACCEPTED`).
-- **>₹2,000 Double-Confirm Gate:** Mention (or click **Test >₹2,000 Gate**) that `high_value_confirmed` is stripped from the LLM schema and injected only after a second explicit user turn.
+- **>₹2,000 Double-Confirm Gate:** Mention (or click **Test >₹2,000 Gate**) that orders over ₹2,000 require a server-issued Stage-2 `high_value_confirmation_id` from `place_order(stage1_id)` and Gate 3 blocks any second `place_order` attempt on that same turn until the user confirms again.
 
 ## 13:00 – 16:00 | 6. External MCP Client & Verification
 - Show `POST /api/eval/token` `curl` command from [README.md](README.md).

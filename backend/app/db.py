@@ -2,7 +2,7 @@
 
 from collections.abc import AsyncGenerator
 
-from sqlalchemy import event
+from sqlalchemy import event, inspect, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -46,13 +46,29 @@ AsyncSessionLocal = async_sessionmaker(
 )
 
 
+def _ensure_order_confirmation_stage_column(sync_conn) -> None:
+    """Idempotently add confirmation_stage on existing SQLite/PostgreSQL order_confirmations tables."""
+    inspector = inspect(sync_conn)
+    if not inspector.has_table("order_confirmations"):
+        return
+    existing_cols = {col["name"] for col in inspector.get_columns("order_confirmations")}
+    if "confirmation_stage" not in existing_cols:
+        sync_conn.execute(
+            text(
+                "ALTER TABLE order_confirmations "
+                "ADD COLUMN confirmation_stage INTEGER NOT NULL DEFAULT 1"
+            )
+        )
+
+
 async def init_db(target_engine: AsyncEngine | None = None) -> None:
-    """Create all tables defined on Base.metadata."""
+    """Create all tables defined on Base.metadata and apply idempotent column migrations."""
     from app import models  # noqa: F401 - ensure all models are registered
 
     eng = target_engine or engine
     async with eng.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(_ensure_order_confirmation_stage_column)
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
