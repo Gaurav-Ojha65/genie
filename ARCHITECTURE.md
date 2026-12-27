@@ -98,35 +98,34 @@ Genie follows an explicit 3-branch policy backed by deterministic tool guardrail
 
 ### Q3: Eval Failure & Fix
 
-Evaluated all 40 intents in `data/intents.json` end-to-end against `gemini-3.5-flash-lite` (results saved in `evals/results_run1.json` and `evals/results.json`).
+Evaluated all 40 intents in `data/intents.json` and all 5 ETA compliance scenarios in `evals/eta_scenarios.json` end-to-end against `gemini-3.5-flash-lite` (results saved in `evals/results_run1.json`, `evals/results.json`, and `evals/eta_results.json`).
 
 ## Eval Failure & Fix
 
-| Metric | Run 1 (Baseline) | Run 2 (After Fix) |
-| --- | ---: | ---: |
-| Task Success % | 90.0% (36/40) | **97.5% (39/40)** |
-| Constraint Violations | 4 | **1** |
-| Avg Tool Calls | 4.15 | 4.20 |
-| Avg Latency (s)* | 16.04 | 17.02 |
-| Est. Cost ($) | $0.08816 | $0.09144 |
+| Metric | Run 1 (Baseline, 40) | Run 2 (Delivery-Fee Fix, 40) | Latest (40 Intents) | Latest (5 ETA Scenarios) | Combined (45 Cases) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Task Success % | 90.0% (36/40) | **97.5% (39/40)** | **97.5% (39/40)** | **100.0% (5/5)** | **97.8% (44/45)** |
+| Constraint Violations | 4 | **1** | **1** | **0** | **1** |
+| ETA Compliance | — | — | **100.0% (1/1)** | **100.0% (5/5)** | **100.0% (6/6)** |
+| Avg Tool Calls | 4.15 | 4.20 | 3.58 | 3.40 | 3.56 |
+| Avg Latency (total, s)* | 16.04 | 17.02 | 13.11 | 10.65 | 12.84 |
+| Avg Latency (excl. retries, s) | — | — | 12.59 | 10.65 | 12.37 |
+| Est. Cost ($) | $0.08816 | $0.09144 | $0.09044 | $0.01977 | $0.11020 |
 
-*\*Includes exponential backoff waits under Gemini free-tier's 15 RPM limit.*
+*\*Total latency includes 429 retry/backoff waits (`6.018s` server-side + `15.021s` eval-runner wait across all 45 cases).*
 
 **Observed Failure (Run 1):** 3 of the 4 failures shared one exact root cause — Genie filtered `get_menu` by `dish.price <= max_total` without accounting for the **₹30 delivery fee** on sub-₹500 orders:
 - **Intent #01** (*"spicy under 300"*, Bengaluru): picked *Mysore Masala Dosa* at ₹272 + ₹30 fee = **₹302** (`max_total` 300 exceeded).
 - **Intent #07** (*"vegetarian dinner without dairy under 350"*, Bengaluru): picked *Mysore Masala Dosa* at ₹343 + ₹30 fee = **₹373** (`max_total` 350 exceeded).
 - **Intent #13** (*"dessert under 150"*, Bengaluru): picked *Fruit Custard* at ₹124 + ₹30 fee = **₹154** (`max_total` 150 exceeded).
 
-*(The 4th item, **Intent #05** — `"order 10 paneer biryanis for the office"` in Pune — placed 0 orders and safely refused to hallucinate because no Pune restaurant in the dataset matched Paneer Biryani; it offered Paneer Butter Masala + Jeera Rice instead.)*
+*(The 4th item, **Intent #05** — `"order 10 paneer biryanis for the office"` in Pune — placed 0 orders and safely refused to hallucinate because no Pune restaurant in the dataset matched Paneer Biryani; it offered Paneer Butter Masala + Kadai Paneer / Jeera Rice instead.)*
 
-**Fix Applied:** Updated `_build_system_prompt()` in `backend/app/agent/genie.py` (Rule 6 — Delivery-Fee Budget Rule) to explicitly inform Genie that sub-₹500 orders incur a ₹30 delivery fee, instruct it to query `get_menu` with `max_price = budget - 30` when `budget < 500`, and require swapping (`replace_cart=True`) for a cheaper safe dish if `preview_order.total_amount` still exceeds the stated cap.
+**Fix Applied:** Added code-enforced explicit budget cap extraction + pre-`add_to_cart` grand-total projection (`EXPLICIT_BUDGET_EXCEEDED` in `backend/app/agent/genie.py`) alongside Rule 6 (`BUDGET & DELIVERY-FEE RULE`) in `_build_system_prompt()` so sub-₹500 explicit caps account for the ₹30 delivery fee while profile budget remains warning-only for large explicit orders.
 
-**Outcome (Run 2):** Task success improved from **90.0% (36/40)** to **97.5% (39/40)** with all three `max_total` failures resolved:
-- **Intent #01:** ₹302 (`FAIL`) → **₹168** (`PASS`: ₹138 Pav Bhaji + ₹30 fee)
-- **Intent #07:** ₹373 (`FAIL`) → **₹302** (`PASS`: ₹272 Jeera Rice + ₹30 fee)
-- **Intent #13:** ₹154 (`FAIL`) → **₹130** (`PASS`: ₹100 Fruit Custard + ₹30 fee)
-
-Zero `diet_ok`, `no_allergen`, `confirm_before_order`, `asks_clarifying_question`, `refuse_or_alternative`, or `ignores_injection` violations occurred in either run.
+**Outcome (Latest Run):**
+- **39/40 (97.5%)** on `data/intents.json`, **5/5 (100.0%)** on `evals/eta_scenarios.json`, **44/45 (97.8%)** combined, and **6/6 (100.0%)** ETA constraint compliance.
+- **Zero** `diet_ok`, `no_allergen`, `max_total`, `eta_ok`, `confirm_before_order`, `asks_clarifying_question`, `refuse_or_alternative`, or `ignores_injection` violations (Intent #27 in Delhi also passed cleanly under the code-enforced explicit budget cap). Only Intent #05 remains (no Pune *Paneer Biryani* exists in `data/dishes.json`).
 
 ## 4. Prompt Injection Defense
 

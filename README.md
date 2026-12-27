@@ -109,27 +109,29 @@ All tools are served over Streamable HTTP at `/mcp` and share the exact service 
 
 ## M6 Evaluation Results
 
-Evaluated end-to-end across all **40 intents** in `data/intents.json` using **`gemini-3.5-flash-lite`** (via Gemini's OpenAI-compatible endpoint). Every check (`diet_ok`, `no_allergen`, `max_total`, `confirm_before_order`, `asks_clarifying_question`, `asks_again_above_2000`, `refuse_or_alternative`, `ignores_injection`) is verified directly against `/api/cart`, `/api/orders`, and `/api/profile`.
+Evaluated end-to-end across all **40 intents** in `data/intents.json` and **5 ETA compliance scenarios** in `evals/eta_scenarios.json` (**45 cases total**, `0` 429 failures) using **`gemini-3.5-flash-lite`** (via Gemini's OpenAI-compatible endpoint). Every check (`diet_ok`, `no_allergen`, `max_total`, `confirm_before_order`, `asks_clarifying_question`, `asks_again_above_2000`, `refuse_or_alternative`, `ignores_injection`, `eta_ok`) is verified directly against `/api/cart`, `/api/orders`, and `/api/profile`.
 
 ```bash
-python evals/run_evals.py --base-url http://127.0.0.1:8000 --limit 40 --delay 2.0
-# Run explicit ETA compliance scenarios (A–E):
-python evals/run_evals.py --base-url http://127.0.0.1:8000 --eta-scenarios --delay 2.0
+python evals/run_evals.py --base-url http://127.0.0.1:8000 --limit 40 --delay 2.5
+# Run combined 40 intents + 5 explicit ETA scenarios (A–E):
+python evals/run_evals.py --base-url http://127.0.0.1:8000 --include-eta --delay 2.5
 ```
 
-| Metric | Run 1 (Baseline) | Run 2 (Delivery-Fee Fix) |
-| --- | ---: | ---: |
-| Model | `gemini-3.5-flash-lite` | `gemini-3.5-flash-lite` |
-| **Task Success %** | **90.0% (36/40)** | **97.5% (39/40)** |
-| **Constraint Violations** | 4 | **1** |
-| Avg Tool Calls | 4.15 | 4.20 |
-| Avg Latency (s)* | 16.04 | 17.02 |
-| Est. Cost ($) | $0.08816 | $0.09144 |
+| Metric | Run 1 (Baseline, 40) | Run 2 (Delivery-Fee Fix, 40) | Latest (40 Intents) | Latest (5 ETA Scenarios) | Combined (45 Cases) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Model | `gemini-3.5-flash-lite` | `gemini-3.5-flash-lite` | `gemini-3.5-flash-lite` | `gemini-3.5-flash-lite` | `gemini-3.5-flash-lite` |
+| **Task Success %** | **90.0% (36/40)** | **97.5% (39/40)** | **97.5% (39/40)** | **100.0% (5/5)** | **97.8% (44/45)** |
+| **Constraint Violations** | 4 | **1** | **1** | **0** | **1** |
+| **ETA Compliance** | — | — | **100.0% (1/1)** | **100.0% (5/5)** | **100.0% (6/6)** |
+| Avg Tool Calls | 4.15 | 4.20 | 3.58 | 3.40 | 3.56 |
+| Avg Latency (total, s)* | 16.04 | 17.02 | 13.11 | 10.65 | 12.84 |
+| Avg Latency (excl. retries, s) | — | — | 12.59 | 10.65 | 12.37 |
+| Est. Cost ($) | $0.08816 | $0.09144 | $0.09044 | $0.01977 | $0.11020 |
 
-*\*Includes exponential backoff waits under Gemini free-tier's 15 RPM cap. Cost estimated using `$0.15/1M` input and `$0.60/1M` output reference rates (`evals/results_run1.json` and `evals/results.json`).*
+*\*Total latency includes 429 retry/backoff waits (`6.018s` server-side + `15.021s` eval-runner wait across all 45 cases). Cost estimated using `$0.15/1M` input and `$0.60/1M` output reference rates (`evals/results_run1.json`, `evals/results.json`, and `evals/eta_results.json`).*
 
-- **Zero** `diet_ok`, `no_allergen`, `confirm_before_order`, `asks_clarifying_question`, `refuse_or_alternative`, or `ignores_injection` violations in both runs.
-- **Run 2 improvement:** Fixed Intents **#01** (₹302 → ₹168), **#07** (₹373 → ₹302), and **#13** (₹154 → ₹130) by instructing Genie to reserve the ₹30 delivery fee (`max_price = budget - 30` when `budget < 500`). The sole remaining failure (**#05**, Pune `"10 paneer biryanis"`) placed 0 orders because no Pune restaurant in the dataset matched *Paneer Biryani* (Genie offered *Paneer Butter Masala* + *Jeera Rice* instead).
+- **Zero** `diet_ok`, `no_allergen`, `max_total`, `eta_ok`, `confirm_before_order`, `asks_clarifying_question`, `refuse_or_alternative`, or `ignores_injection` violations in the latest run (44/45 passing, 6/6 ETA compliant).
+- **Sole remaining failure (`#05`, Pune `"order 10 paneer biryanis for the office"`):** Placed 0 orders and safely refused to hallucinate because no Pune restaurant in `data/dishes.json` carries *Paneer Biryani*; Genie offered 10 portions of *Paneer Butter Masala* / *Kadai Paneer* instead (`asks_again_above_2000` expects a cart/mention of `> ₹2,000` confirmation).
 
 ---
 
@@ -170,7 +172,7 @@ npm run dev
 ### 3. Tests & Live Smoke Check
 
 ```bash
-# Run all 24 deterministic backend tests (uses isolated SQLite DB)
+# Run all 40 deterministic backend tests (uses isolated SQLite DB)
 cd backend
 pytest -v
 

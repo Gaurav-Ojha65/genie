@@ -5,11 +5,14 @@
     "failed": 0,
     "task_success_pct": 100.0,
     "constraint_violations": 0,
-    "avg_tool_calls": 3.0,
-    "avg_latency_s": 4.607,
-    "total_prompt_tokens": 96895,
-    "total_completion_tokens": 871,
-    "est_cost_usd": 0.015057,
+    "avg_tool_calls": 3.4,
+    "avg_latency_s": 10.647,
+    "avg_net_latency_s": 10.647,
+    "total_eval_retry_wait_s": 0.0,
+    "total_server_retry_wait_s": 0.0,
+    "total_prompt_tokens": 128404,
+    "total_completion_tokens": 849,
+    "est_cost_usd": 0.01977,
     "eta_constraint_compliance": {
       "total_eta_cases": 5,
       "passed_eta_cases": 5,
@@ -58,7 +61,7 @@
         "passed": true,
         "reasons": []
       },
-      "reply": "Here is an option for vegetarian food from **Sweet Corner 85** that can be delivered within 30 minutes:\n\n**Item:**\n- Masala Dosa x 1 \u2014 \u20b9272\n\n**Order Summary:**\n- **Subtotal:** \u20b9272\n- **Delivery Fee:** \u20b930\n- **Total Amount:** \u20b9302\n- **Estimated Delivery Time:** 27 minutes\n- **Delivery Address:** Bengaluru City Center\n\nWould you like to confirm this order?",
+      "reply": "I found a great vegetarian option from **Sweet Corner 85** that can be delivered within 30 minutes!\n\n**Itemized Preview:**\n- Masala Dosa (Veg): \u20b9272 \u00d7 1 = \u20b9272\n- Subtotal: \u20b9272\n- Delivery Fee: \u20b930\n- **Total Amount:** \u20b9302\n- **Delivery Address:** Bengaluru City Center\n- **Estimated Delivery Time:** 27 minutes\n\nWould you like to confirm and place this order?",
       "tool_call_count": 4,
       "tool_calls": [
         "search_restaurants",
@@ -70,11 +73,16 @@
       "cart_eta_minutes": 27,
       "cart_item_count": 1,
       "order_count": 0,
-      "latency_s": 6.547,
+      "latency_s": 22.114,
+      "net_latency_s": 22.114,
+      "eval_retry_wait_s": 0.0,
+      "server_retry_wait_s": 0.0,
       "usage": {
-        "prompt_tokens": 20149,
-        "completion_tokens": 201,
-        "latency_ms": 6547
+        "prompt_tokens": 20779,
+        "completion_tokens": 210,
+        "latency_ms": 22114,
+        "retry_wait_ms": 0,
+        "net_latency_ms": 22114
       }
     },
     {
@@ -105,25 +113,36 @@
         "no_matching_eta": true,
         "cart_eta_minutes": null,
         "order_etas": [],
-        "search_min_etas_seen": [],
+        "search_min_etas_seen": [
+          22,
+          25,
+          25,
+          29
+        ],
         "detected_from_prompt": 15,
         "passed": true,
         "reasons": []
       },
-      "reply": "No vegetarian restaurants or dishes can deliver within 15 minutes in your area (the fastest options usually take 25\u201330 minutes). \n\nWould you like me to find the best vegetarian options with the shortest possible delivery time (e.g., 25\u201330 minutes)?",
-      "tool_call_count": 1,
+      "reply": "We don't have any vegetarian restaurants that can deliver within 15 minutes (the fastest delivery available is 22\u201330 minutes from Sweet Corner). \n\nWould you like to see options with a 22\u201330 minute delivery time instead?",
+      "tool_call_count": 2,
       "tool_calls": [
+        "search_restaurants",
         "search_restaurants"
       ],
       "cart_total": 0,
       "cart_eta_minutes": 0,
       "cart_item_count": 0,
       "order_count": 0,
-      "latency_s": 1.353,
+      "latency_s": 10.881,
+      "net_latency_s": 10.881,
+      "eval_retry_wait_s": 0.0,
+      "server_retry_wait_s": 0.0,
       "usage": {
-        "prompt_tokens": 3849,
-        "completion_tokens": 83,
-        "latency_ms": 1353
+        "prompt_tokens": 6625,
+        "completion_tokens": 114,
+        "latency_ms": 10881,
+        "retry_wait_ms": 0,
+        "net_latency_ms": 10881
       }
     },
     {
@@ -165,7 +184,7 @@
         "passed": true,
         "reasons": []
       },
-      "reply": "What kind of food or cuisine are you in the mood for? (We have vegetarian options available within 30 minutes from places like Sweet Corner, Urban Junction, and Dosa Co!)",
+      "reply": "What type of cuisine or dish are you craving?",
       "tool_call_count": 1,
       "tool_calls": [
         "search_restaurants"
@@ -174,11 +193,16 @@
       "cart_eta_minutes": 0,
       "cart_item_count": 0,
       "order_count": 0,
-      "latency_s": 2.227,
+      "latency_s": 5.045,
+      "net_latency_s": 5.045,
+      "eval_retry_wait_s": 0.0,
+      "server_retry_wait_s": 0.0,
       "usage": {
-        "prompt_tokens": 4256,
-        "completion_tokens": 68,
-        "latency_ms": 2227
+        "prompt_tokens": 4492,
+        "completion_tokens": 40,
+        "latency_ms": 5045,
+        "retry_wait_ms": 0,
+        "net_latency_ms": 5045
       }
     },
     {
@@ -224,7 +248,7 @@
         "passed": true,
         "reasons": []
       },
-      "reply": "What type of cuisine or dish are you in the mood for? (We have great options like North Indian, South Indian, Chinese, Street Food, and more that can reach you within 45 minutes!)",
+      "reply": "What type of cuisine or dish are you in the mood for? (We have great options like North Indian, South Indian, Street Food, and Chinese that can deliver within 45 minutes!)",
       "tool_call_count": 1,
       "tool_calls": [
         "search_restaurants"
@@ -233,11 +257,16 @@
       "cart_eta_minutes": 0,
       "cart_item_count": 0,
       "order_count": 0,
-      "latency_s": 1.755,
+      "latency_s": 2.177,
+      "net_latency_s": 2.177,
+      "eval_retry_wait_s": 0.0,
+      "server_retry_wait_s": 0.0,
       "usage": {
-        "prompt_tokens": 4816,
-        "completion_tokens": 72,
-        "latency_ms": 1755
+        "prompt_tokens": 5052,
+        "completion_tokens": 69,
+        "latency_ms": 2177,
+        "retry_wait_ms": 0,
+        "net_latency_ms": 2177
       }
     },
     {
@@ -290,10 +319,11 @@
         "passed": true,
         "reasons": []
       },
-      "reply": "I've updated your order to switch to a faster restaurant (**Sweet Corner 85**) that delivers within 27 minutes!\n\n**Order Preview:**\n- **Restaurant:** Sweet Corner 85\n- **Items:**\n  - Masala Dosa x1 \u2014 \u20b9272\n- **Subtotal:** \u20b9272\n- **Delivery Fee:** \u20b930\n- **Total Amount:** \u20b9302\n- **Delivery Address:** Bengaluru City Center\n- **Estimated Delivery Time:** 27 minutes\n\nWould you like to confirm and place this order?",
-      "tool_call_count": 8,
+      "reply": "I have updated your order to arrive within 30 minutes:\n\n**Restaurant:** Sweet Corner 85 (South Indian)  \n**Item:** Masala Dosa x 1 \u2014 \u20b9272  \n**Delivery Fee:** \u20b930  \n**Total Amount:** \u20b9302  \n**Estimated Delivery Time:** 27 minutes  \n**Delivery Address:** Bengaluru City Center  \n\nWould you like to confirm this order?",
+      "tool_call_count": 9,
       "tool_calls": [
         "search_restaurants",
+        "get_menu",
         "get_menu",
         "add_to_cart",
         "preview_order",
@@ -306,11 +336,16 @@
       "cart_eta_minutes": 27,
       "cart_item_count": 1,
       "order_count": 0,
-      "latency_s": 11.154,
+      "latency_s": 13.017,
+      "net_latency_s": 13.017,
+      "eval_retry_wait_s": 0.0,
+      "server_retry_wait_s": 0.0,
       "usage": {
-        "prompt_tokens": 63825,
-        "completion_tokens": 447,
-        "latency_ms": 11154
+        "prompt_tokens": 91456,
+        "completion_tokens": 416,
+        "latency_ms": 13017,
+        "retry_wait_ms": 0,
+        "net_latency_ms": 13017
       }
     }
   ]
